@@ -40,9 +40,12 @@ public enum Keys {
         switch event {
         case .keyDown(let isRepeat):
             guard !isRepeat else { return nil }
-            let triggers: CGEventFlags = [.maskCommand, .maskControl, .maskAlternate]
-            let combo = flags.isDisjoint(with: triggers) ? [] : flags.intersection(triggers.union(.maskShift))
-            return Press(code: code, modifiers: combo)
+            let modifiers = flags.intersection([.maskCommand, .maskControl, .maskAlternate, .maskShift])
+            if modifiers == .maskShift, let label = labels[code],
+               label.count == 1, ("A"..."Z").contains(label) {
+                return Press(code: code)
+            }
+            return Press(code: code, modifiers: modifiers)
         case .flagsChanged:
             // Caps Lock toggles on each press, including when the lock turns off.
             if code != 57 {

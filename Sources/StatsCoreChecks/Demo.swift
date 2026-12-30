@@ -23,6 +23,7 @@ func seedDemo(in directory: URL) throws {
         (13, .maskCommand, 1.4), (17, .maskCommand, 1.3), (0, .maskCommand, 1.2),
         (3, .maskCommand, 1.1), (6, [.maskCommand, .maskShift], 0.9),
         (21, [.maskCommand, .maskShift], 0.6), (51, .maskAlternate, 0.8),
+        (18, .maskShift, 4.2), (48, .maskShift, 1.6), (123, .maskShift, 1.3),
     ]
     let hours: [Double] = [0.06, 0, 0, 0, 0, 0, 0, 0.1, 0.5, 1.5, 2.4, 2.2,
                            0.9, 0.8, 1.9, 2.5, 2.6, 2.1, 1.2, 0.8, 1.1, 1.4, 0.9, 0.4]

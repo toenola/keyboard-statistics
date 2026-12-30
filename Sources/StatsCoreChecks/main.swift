@@ -41,7 +41,7 @@ private func rules() {
         check(Keys.press(.flagsChanged, code: right, flags: leftOnly) == nil)
         check(Keys.press(.flagsChanged, code: right, flags: []) == nil)
     }
-    check(Keys.press(down, code: 8, flags: .maskShift) == Press(code: 8))
+    check(Keys.press(down, code: 8, flags: [.maskAlphaShift, .maskSecondaryFn]) == Press(code: 8))
     for trigger: CGEventFlags in [.maskCommand, .maskAlternate, .maskControl] {
         let flags = trigger.union([.maskShift, .maskAlphaShift, .maskSecondaryFn])
         check(Keys.press(down, code: 8, flags: flags)?.modifiers == trigger.union(.maskShift))
@@ -50,6 +50,42 @@ private func rules() {
     let right = Keys.press(down, code: 8, flags: CGEventFlags(rawValue: CGEventFlags.maskCommand.rawValue | 16))
     check(left == right && right?.modifiers == .maskCommand)
     check(Keys.labels[123] == "←" && Keys.labels[96] == "F5")
+}
+
+private func shiftShortcuts(_ directory: URL) throws {
+    let store = try StatsStore(directory: directory)
+    let now = date(3, 1, 10)
+    let time = LocalHour(now)
+    let shift = CGEventFlags(rawValue: CGEventFlags.maskShift.rawValue | 2)
+    let down = Keys.Event.keyDown(isRepeat: false)
+    var held = Counts()
+    held.add(Keys.press(.flagsChanged, code: 56, flags: shift)!, at: time, app: editor)
+    let alone = try store.report(.day, now: now, pending: held)!
+    check(alone.total == 1 && alone.shortcuts.isEmpty)
+
+    var letter = held
+    letter.add(Keys.press(down, code: 0, flags: shift)!, at: time, app: editor)
+    let upper = try store.report(.day, now: now, pending: letter)!
+    check(upper.total == 2 && upper.keyCounts == [56: 1, 0: 1] && upper.shortcuts.isEmpty)
+
+    for code in [18, 48, 123] {
+        var batch = held
+        batch.add(Keys.press(down, code: code, flags: shift)!, at: time, app: editor)
+        check(Keys.press(.keyDown(isRepeat: true), code: code, flags: shift) == nil)
+        let report = try store.report(.day, now: now, pending: batch)!
+        check(report.total == 2 && report.keyCounts == [56: 1, code: 1])
+        check(report.shortcuts.count == 1 && report.shortcuts[0].count == 1)
+        check(report.shortcuts[0].press == Press(code: code, modifiers: .maskShift))
+    }
+
+    let flags = shift.union(CGEventFlags(rawValue: CGEventFlags.maskCommand.rawValue | 8))
+    var redo = held
+    redo.add(Keys.press(.flagsChanged, code: 55, flags: flags)!, at: time, app: editor)
+    redo.add(Keys.press(down, code: 6, flags: flags)!, at: time, app: editor)
+    let combined = try store.report(.day, now: now, pending: redo)!
+    check(combined.total == 3)
+    check(combined.shortcuts.count == 1 && combined.shortcuts[0].count == 1)
+    check(combined.shortcuts[0].press == Press(code: 6, modifiers: [.maskCommand, .maskShift]))
 }
 
 private func persistence(_ directory: URL) throws {
@@ -249,6 +285,7 @@ private func run() throws {
     let root = base.appendingPathComponent(UUID().uuidString)
     defer { try? files.removeItem(at: root) }
     rules()
+    try shiftShortcuts(root.appendingPathComponent("shift"))
     try layoutChecks()
     try persistence(root.appendingPathComponent("persistence"))
     try queries(root.appendingPathComponent("queries"))
