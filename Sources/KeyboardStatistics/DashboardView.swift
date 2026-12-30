@@ -28,7 +28,6 @@ struct DashboardView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(theme.window)
         .ignoresSafeArea()
-        .onExitCommand { model.selection = nil }
     }
 
     private func dashboard(_ data: DashboardData) -> some View {
@@ -174,6 +173,7 @@ struct DashboardView: View {
                         .padding(.horizontal, 12).frame(height: 29)
                         .background(theme.control, in: RoundedRectangle(cornerRadius: 7))
                 }
+                .keyboardShortcut(.escape, modifiers: [])
             } else {
                 HStack(spacing: 8) {
                     Text("少")

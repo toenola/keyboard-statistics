@@ -139,13 +139,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             window.titleVisibility = .hidden
             window.titlebarAppearsTransparent = true
             window.titlebarSeparatorStyle = .none
-            window.contentMinSize = NSSize(width: 940, height: 640)
             window.delegate = self
             mainWindow = window
             refresh()
             let view = NSHostingView(rootView: DashboardView(model: self, layout: layout))
             view.sizingOptions = []
             window.contentView = view
+            NSLayoutConstraint.activate([
+                view.widthAnchor.constraint(greaterThanOrEqualToConstant: 940),
+                view.heightAnchor.constraint(greaterThanOrEqualToConstant: 640),
+            ])
             window.center()
         }
         mainWindow?.makeKeyAndOrderFront(nil)

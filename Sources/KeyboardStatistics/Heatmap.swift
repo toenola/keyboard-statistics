@@ -80,7 +80,11 @@ private struct KeyView: View {
             }
         }
         .contentShape(shape)
-        .onTapGesture { if !fn { model.select(label) } }
+        .onTapGesture {
+            guard !fn else { return }
+            focused = false
+            model.select(label)
+        }
         .focusable(!fn, interactions: .edit)
         .focused($focused)
         .focusEffectDisabled()
