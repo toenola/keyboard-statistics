@@ -46,10 +46,14 @@ package struct KeyboardLayout: Identifiable, Sendable {
             let keys: [KeyCap]
         }
         let definition = try JSONDecoder().decode(Definition.self, from: data)
+        self.init(id: id, name: definition.name, devices: definition.devices, keys: definition.keys)
+    }
+
+    init(id: String, name: String, devices: [String], keys: [KeyCap]) {
         self.id = id
-        name = definition.name
-        devices = definition.devices
-        keys = definition.keys
+        self.name = name
+        self.devices = devices
+        self.keys = keys
         var rect = CGRect.null
         var codes: [String: [Int]] = [:]
         var copies: [String: Int] = [:]
@@ -80,10 +84,16 @@ package struct KeyboardLayout: Identifiable, Sendable {
 
     /// Connected IDs are ordered from oldest to newest.
     package static func select(from layouts: [KeyboardLayout], connected: [String],
-                               manualID: String? = nil) -> KeyboardLayout {
-        if let manualID, let layout = layouts.first(where: { $0.id == manualID }) { return layout }
+                               manualID: String? = nil, catalog: KeyboardCatalog? = nil) -> KeyboardLayout {
+        if let manualID {
+            if let layout = layouts.first(where: { $0.id == manualID }) { return layout }
+            if let layout = try? catalog?.layout(id: manualID) { return layout }
+        }
         for id in connected.reversed() {
             if let match = layouts.first(where: { $0.devices.contains(id) }) { return match }
+            if let match = try? catalog?.match(id), let layout = try? catalog?.layout(id: match) {
+                return layout
+            }
         }
         return layouts.first { $0.id == "tkl-87" }!
     }

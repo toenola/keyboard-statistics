@@ -257,6 +257,20 @@ private func layoutChecks() throws {
     let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
     let layouts = try KeyboardLayout.load(from: root.appendingPathComponent("Resources/Layouts"))
+    let catalog = try KeyboardCatalog(url: root.appendingPathComponent("Resources/keyboards.sqlite"))
+    let entries = try catalog.entries()
+    check(!entries.isEmpty)
+    for entry in entries {
+        let layout = try catalog.layout(id: entry.id)!
+        check(!layout.keys.isEmpty && layout.keys.allSatisfy { Keys.labels[$0.code] != nil })
+    }
+    check(try catalog.match("FEED:0000") == nil)
+    check(KeyboardLayout.select(from: layouts, connected: ["FEED:0000"], catalog: catalog).id == "tkl-87")
+    check(KeyboardLayout.select(from: layouts, connected: ["4F53:5350", "4B42:6071"],
+                                catalog: catalog).id == "qmk/dztech/tofu60")
+    check(KeyboardLayout.select(from: layouts, connected: ["4F53:5350"], catalog: catalog).id == "owlab-spring")
+    check(KeyboardLayout.select(from: layouts, connected: ["4F53:5350"],
+                                manualID: entries[0].id, catalog: catalog).id == entries[0].id)
     check(layouts.count == 23 && Set(layouts.map(\.id)).count == 23)
     check(layouts.prefix(2).map(\.id) == ["owlab-spring", "tkl-87"])
     let names = layouts.dropFirst(2).map(\.name)

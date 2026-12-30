@@ -1,0 +1,13 @@
+键盘配列数据来源
+
+QMK Firmware（以 GPL-2.0-or-later 为主）
+https://github.com/qmk/qmk_firmware
+提交 6edd6171afbf32db7149817868f47aadf6259ebe
+
+VIA Keyboards（GPL-3.0）
+https://github.com/the-via/keyboards
+提交 16053a65e1bf9ab209bf7cc936f805b61eeaeca2
+
+2026-12-30 使用 scripts/import-layouts.py 转换。脚本合并 QMK 配置，将默认第 0 层键位映射到 macOS 键码，按矩阵匹配 VIA v3 的布局选项和旋转坐标。仅 VIA 收录的设备沿用几何完全相同的已转换键位。脚本筛选完整字母配列、转换旋转原点、去重并生成 keyboards.sqlite。明确标为 GPL-2.0-only 或无后续版本授权的 GPL-2.0 SPDX 文件未纳入。
+
+本项目以 GPL-3.0 发布，许可全文见同目录 LICENSE。

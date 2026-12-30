@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     private let keyboards = KeyboardMonitor()
     let layouts: [KeyboardLayout]
+    let catalog: KeyboardCatalog
     private(set) var layout: KeyboardLayout
     var manualLayoutID: String? {
         didSet {
@@ -50,18 +51,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
         paused = preferences.bool(forKey: "paused")
         layouts = try! KeyboardLayout.load(from: Bundle.main.resourceURL!.appendingPathComponent("Layouts"))
+        catalog = try! KeyboardCatalog(url: Bundle.main.url(forResource: "keyboards", withExtension: "sqlite")!)
         let saved = preferences.string(forKey: "keyboardLayout")
-        let manual = layouts.first { $0.id == saved }?.id
-        manualLayoutID = manual
-        layout = KeyboardLayout.select(from: layouts, connected: keyboards.identifiers, manualID: manual)
+        let initial = KeyboardLayout.select(from: layouts, connected: keyboards.identifiers,
+                                            manualID: saved, catalog: catalog)
+        layout = initial
+        manualLayoutID = saved == initial.id ? saved : nil
         super.init()
         keyboards.onChange = { [weak self] identifiers in
-            self?.updateLayout(connected: identifiers)
+            guard let self, self.manualLayoutID == nil else { return }
+            self.updateLayout(connected: identifiers)
         }
     }
 
     private func updateLayout(connected: [String]) {
-        let next = KeyboardLayout.select(from: layouts, connected: connected, manualID: manualLayoutID)
+        let next = KeyboardLayout.select(from: layouts, connected: connected, manualID: manualLayoutID, catalog: catalog)
         guard next.id != layout.id else { return }
         if let selection, next.codes[selection] == nil { self.selection = nil }
         showsKeyboardFocus = false
