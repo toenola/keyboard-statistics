@@ -7,7 +7,11 @@
   <img src="docs/main-window.png" alt="键盘统计主窗口">
 </picture>
 
-> 本页截图均为示例数据。
+按下一个键，它会亮起来，颜色、总数和常用字母的排名随之变化：
+
+![边打字边变化的热力图和排行](docs/demo.gif)
+
+> 本页截图均为示例数据。动图是按 App 界面制作的演示，一天的变化已加速。
 
 ## 键盘配列
 
@@ -156,5 +160,4 @@ python3 scripts/import-layouts.py <qmk_firmware 目录> <via keyboards 目录> R
 
 - 约 3,000 把键盘转换自 [QMK Firmware](https://github.com/qmk/qmk_firmware)（以 GPL-2.0-or-later 为主）和 [VIA](https://github.com/the-via/keyboards)（GPL-3.0），版本和修改说明见 [NOTICE.txt](Resources/Licenses/NOTICE.txt)。
 - 60%、65%、75%、直列、分体和 Reviung 系列转换自 [ZMK](https://github.com/zmkfirmware/zmk)，使用 MIT 协议，版权说明见 [Resources/Licenses/ZMK.txt](Resources/Licenses/ZMK.txt)。
-- OwLab Spring 的坐标整理自 [VIA](https://github.com/the-via/keyboards) 的键盘定义，使用 GPL-3.0 协议。
 - 标准 87 键按通用尺寸编写。
