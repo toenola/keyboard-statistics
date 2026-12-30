@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import IOKit.hidsystem
 import os
 import StatsCore
 
@@ -11,6 +12,14 @@ final class KeyboardTap: @unchecked Sendable {
     private let flash = OSAllocatedUnfairLock<Flash?>(initialState: nil)
     private let counter: Counter
     private var port: CFMachPort!
+
+    static var accessGranted: Bool {
+        IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted
+    }
+
+    var isValid: Bool {
+        CFMachPortIsValid(port) && CGEvent.tapIsEnabled(tap: port)
+    }
 
     init?(counter: Counter, frontmost: AppIdentity) {
         self.counter = counter
@@ -27,6 +36,11 @@ final class KeyboardTap: @unchecked Sendable {
             userInfo: Unmanaged.passUnretained(self).toOpaque()
         )
         guard port != nil else { return nil }
+        // A denied listen-only tap can still have a valid Mach port but be disabled.
+        guard isValid else {
+            CFMachPortInvalidate(port)
+            return nil
+        }
         Thread.detachNewThread { [self] in
             let source = CFMachPortCreateRunLoopSource(nil, port, 0)
             CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .defaultMode)

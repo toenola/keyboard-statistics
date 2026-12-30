@@ -38,6 +38,8 @@ public struct Period: Sendable {
         func add(_ count: Int, _ unit: Calendar.Component, to date: Date) -> Date {
             calendar.date(byAdding: unit, value: count, to: date)!
         }
+        let todayLabel = LocalHour(today).day
+        let firstDay = min(first?.day ?? todayLabel, todayLabel)
         let start: Date
         let end: Date // exclusive
         let prior: Date?
@@ -53,12 +55,11 @@ public struct Period: Sendable {
             end = offset == 0 ? add(1, .day, to: today) : add(1, .month, to: start)
             prior = add(-1, .month, to: start)
         case .all:
-            let parts = (first ?? LocalHour(today)).day.split(separator: "-").map { Int($0)! }
+            let parts = firstDay.split(separator: "-").map { Int($0)! }
             start = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))!
             end = add(1, .day, to: today)
             prior = nil
         }
-        let firstDay = first?.day ?? LocalHour(today).day
         guard firstDay < LocalHour(end).day else { return nil }
         startDay = LocalHour(start).day
         endDay = LocalHour(add(-1, .day, to: end)).day

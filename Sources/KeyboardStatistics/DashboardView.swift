@@ -88,7 +88,7 @@ struct DashboardView: View {
             Spacer(minLength: 0)
             if !model.hasPermission {
                 Button(action: model.requestPermission) {
-                    Label("未开启输入监控，前往设置", systemImage: "exclamationmark.circle")
+                    Label("未在统计，检查输入监控", systemImage: "exclamationmark.circle")
                         .font(.system(size: 12)).foregroundStyle(theme.secondary)
                 }
             }

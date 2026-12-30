@@ -64,6 +64,7 @@ public final class StatsStore {
         db = handle
         try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
         try execute("""
+            PRAGMA secure_delete=ON;
             CREATE TABLE IF NOT EXISTS apps (
                 id TEXT PRIMARY KEY, name TEXT NOT NULL
             );
@@ -93,6 +94,7 @@ public final class StatsStore {
             try? execute("ROLLBACK")
             throw error
         }
+        try execute("VACUUM")
     }
 
     package func write(_ batch: Counts) throws {

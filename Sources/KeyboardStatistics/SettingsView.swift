@@ -81,7 +81,7 @@ struct GuideView: View {
                 .foregroundStyle(theme.mark)
                 .padding(.bottom, 24)
             Text("开启输入监控").font(.system(size: 26, weight: .semibold))
-            Text("需要这项权限，才能在你使用其他 App 时统计按键次数。")
+            Text("当前未在统计。需要这项权限，才能在你使用其他 App 时统计按键次数。")
                 .font(.system(size: 15))
                 .foregroundStyle(theme.secondary)
                 .padding(.top, 12)

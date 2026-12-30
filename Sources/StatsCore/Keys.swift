@@ -36,7 +36,7 @@ public enum Keys {
     }
 
     public static func press(_ event: Event, code: Int, flags: CGEventFlags) -> Press? {
-        guard code != 63 else { return nil }
+        guard code != 63, code != 179 else { return nil }
         switch event {
         case .keyDown(let isRepeat):
             guard !isRepeat else { return nil }

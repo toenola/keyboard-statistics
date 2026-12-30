@@ -51,11 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let workspace = NSWorkspace.shared.notificationCenter
         workspace.addObserver(self, selector: #selector(activated), name: NSWorkspace.didActivateApplicationNotification, object: nil)
         workspace.addObserver(self, selector: #selector(flush), name: NSWorkspace.willSleepNotification, object: nil)
-        do {
-            store = try StatsStore(directory: directory)
-        } catch {
-            saveFailed = true
-        }
+        store = try? StatsStore(directory: directory)
         configureMenus()
         updateTap()
         updateTotal()
@@ -105,7 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         menu.addItem(withTitle: "今日按键 \(today.formatted()) 次", action: nil, keyEquivalent: "")
         if saveFailed { menu.addItem(withTitle: "保存失败", action: nil, keyEquivalent: "") }
         if !hasPermission {
-            menu.addItem(withTitle: "允许输入监控…", action: #selector(requestPermission), keyEquivalent: "").target = self
+            menu.addItem(withTitle: "未在统计，检查输入监控…", action: #selector(requestPermission), keyEquivalent: "").target = self
         }
         menu.addItem(.separator())
         menu.addItem(withTitle: "打开主窗口", action: #selector(openMain), keyEquivalent: "").target = self
@@ -117,7 +113,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     private func updateStatus() {
         status.button?.title = today.formatted()
-        status.button?.image = paused ? NSImage(systemSymbolName: "pause.fill", accessibilityDescription: "已暂停") : nil
+        if paused {
+            status.button?.image = NSImage(systemSymbolName: "pause.fill", accessibilityDescription: "已暂停")
+        } else if !hasPermission {
+            status.button?.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: "未在统计")
+        } else {
+            status.button?.image = nil
+        }
     }
 
     @objc private func openMain() {
@@ -181,10 +183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     func windowDidChangeOcclusionState(_ notification: Notification) {
         guard let window = notification.object as? NSWindow, window === mainWindow else { return }
         visible = window.occlusionState.contains(.visible)
-        if visible {
-            if hasPermission != CGPreflightListenEventAccess() { updateTap() }
-            refresh()
-        }
+        if visible { refresh() }
         connectFlashes()
     }
 
@@ -230,7 +229,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             report = result
             lastHour = LocalHour(now)
         } catch {
-            saveFailed = true
+            report = nil
         }
     }
 
@@ -251,13 +250,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     private func identity(_ app: NSRunningApplication?) -> AppIdentity {
         let id = app?.bundleIdentifier ?? ""
-        return AppIdentity(id: id, name: app?.localizedName ?? (id.isEmpty ? "未知应用" : id))
+        return AppIdentity(id: id, name: app?.localizedName ?? id)
     }
 
     @objc private func activated(_ notification: Notification) {
         let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
         tap?.activate(identity(app))
-        if !hasPermission && CGPreflightListenEventAccess() { updateTap() }
     }
 
     @objc func requestPermission() {
@@ -274,13 +272,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     private func updateTap() {
-        hasPermission = CGPreflightListenEventAccess()
-        if hasPermission && !paused {
-            tap = KeyboardTap(counter: counter, frontmost: identity(NSWorkspace.shared.frontmostApplication))
-            connectFlashes()
-        } else {
+        if paused || tap?.isValid == false {
             tap?.stop()
             tap = nil
+        }
+        if !paused && tap == nil && KeyboardTap.accessGranted {
+            tap = KeyboardTap(counter: counter, frontmost: identity(NSWorkspace.shared.frontmostApplication))
+            connectFlashes()
+        }
+        let available = paused ? KeyboardTap.accessGranted : tap != nil
+        if hasPermission != available {
+            hasPermission = available
+            updateStatus()
         }
     }
 
@@ -290,10 +293,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             ticks = 0
             flush()
         }
+        if !paused && (tap == nil || ticks == 0) { updateTap() }
         let previous = today
         updateTotal()
         guard visible else { return }
-        if CGPreflightListenEventAccess() != hasPermission { updateTap() }
         if previous != today || lastHour != LocalHour(Date()) { refresh() }
     }
 
@@ -316,7 +319,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 savedToday = try store?.total(on: current) ?? 0
                 day = current
             } catch {
-                saveFailed = true
                 return
             }
         }

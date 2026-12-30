@@ -19,9 +19,11 @@ private func date(_ month: Int, _ day: Int, _ hour: Int) -> Date {
 }
 
 private func rules() {
+    check(AppIdentity(id: "", name: "无标识的程序").name == "未知应用")
     let down = Keys.Event.keyDown(isRepeat: false)
     check(Keys.press(.keyDown(isRepeat: true), code: 8, flags: .maskCommand) == nil)
     check(Keys.press(down, code: 63, flags: []) == nil)
+    check(Keys.press(down, code: 179, flags: .maskSecondaryFn) == nil)
     check(Keys.press(.flagsChanged, code: 63, flags: .maskSecondaryFn) == nil)
     check(Keys.press(.flagsChanged, code: 57, flags: .maskAlphaShift)?.code == 57)
     check(Keys.press(.flagsChanged, code: 57, flags: [])?.code == 57)
@@ -191,6 +193,30 @@ private func queries(_ directory: URL) throws {
     check(!cleared.hasData && cleared.total == 0 && cleared.shortcuts.isEmpty && cleared.apps.isEmpty)
 }
 
+private func futureAndDeletion(_ directory: URL) throws {
+    let store = try StatsStore(directory: directory)
+    let marker = AppIdentity(id: "com.example.erase-marker-id", name: "erase-marker-name")
+    let file = directory.appendingPathComponent("stats.sqlite")
+    var batch = Counts()
+    batch.add(Press(code: 8, modifiers: .maskCommand), at: LocalHour(date(3, 1, 1)), app: marker)
+    try store.write(batch)
+    let now = date(2, 28, 20)
+    for range: StatsRange in [.day, .week, .month, .all] {
+        let report = try store.report(range, now: now)
+        check(report?.period.endDay == "2026-02-28" && report?.total == 0)
+        check(report?.period.canGoBack == false)
+        if range == .all { check(report?.period.startDay == "2026-02-28") }
+    }
+    let before = try Data(contentsOf: file)
+    try store.clear()
+    let after = try Data(contentsOf: file)
+    for token in [marker.id, marker.name] {
+        let bytes = Data(token.utf8)
+        check(before.range(of: bytes) != nil)
+        check(after.range(of: bytes) == nil)
+    }
+}
+
 private func run() throws {
     let args = CommandLine.arguments
     if args.count == 3 && args[1] == "--seed-demo" {
@@ -206,6 +232,7 @@ private func run() throws {
     rules()
     try persistence(root.appendingPathComponent("persistence"))
     try queries(root.appendingPathComponent("queries"))
+    try futureAndDeletion(root.appendingPathComponent("deletion"))
     print("StatsCoreChecks 全部通过")
 }
 

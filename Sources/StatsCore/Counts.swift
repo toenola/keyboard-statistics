@@ -27,7 +27,7 @@ public struct AppIdentity: Sendable {
 
     public init(id: String, name: String) {
         self.id = id
-        self.name = name
+        self.name = id.isEmpty ? "未知应用" : name
     }
 }
 
