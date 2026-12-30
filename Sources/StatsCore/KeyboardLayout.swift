@@ -5,10 +5,12 @@ package struct KeyCap: Decodable, Sendable {
     let x: Double
     let y: Double
     package let width: Double
+    private let h: Double?
+    package var height: Double { h ?? 1 }
     package let rotation: Double
 
     private enum CodingKeys: String, CodingKey {
-        case code, x, y, width = "w", rotation = "r"
+        case code, x, y, width = "w", h, rotation = "r"
     }
 
     package var codes: [Int] {
@@ -28,49 +30,61 @@ package struct KeyCap: Decodable, Sendable {
     }
 }
 
-package struct KeyboardLayout: Decodable, Sendable {
+package struct KeyboardLayout: Identifiable, Sendable {
+    package let id: String
     package let name: String
     package let devices: [String]
     package let keys: [KeyCap]
     package let bounds: CGRect
     package let codes: [String: [Int]]
-    package let repeated: Set<String>
+    package let copies: [String: Int]
 
-    private enum CodingKeys: String, CodingKey { case name, devices, keys }
-
-    package init(from decoder: Decoder) throws {
-        let fields = try decoder.container(keyedBy: CodingKeys.self)
-        name = try fields.decode(String.self, forKey: .name)
-        devices = try fields.decode([String].self, forKey: .devices)
-        keys = try fields.decode([KeyCap].self, forKey: .keys)
+    package init(id: String, data: Data) throws {
+        struct Definition: Decodable {
+            let name: String
+            let devices: [String]
+            let keys: [KeyCap]
+        }
+        let definition = try JSONDecoder().decode(Definition.self, from: data)
+        self.id = id
+        name = definition.name
+        devices = definition.devices
+        keys = definition.keys
         var rect = CGRect.null
         var codes: [String: [Int]] = [:]
-        var repeated: Set<String> = []
+        var copies: [String: Int] = [:]
         for key in keys {
-            if codes.updateValue(key.codes, forKey: key.label) != nil { repeated.insert(key.label) }
+            codes[key.label] = key.codes
+            copies[key.label, default: 0] += 1
             for x in [0, key.width] {
-                for y in [0.0, 1] {
+                for y in [0, key.height] {
                     rect = rect.union(CGRect(origin: key.point(x, y), size: .zero))
                 }
             }
         }
         self.bounds = rect
         self.codes = codes
-        self.repeated = repeated
+        self.copies = copies
     }
 
     package static func load(from directory: URL) throws -> [KeyboardLayout] {
         let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        let first = ["owlab-spring", "tkl-87"]
         return try files.filter { $0.pathExtension == "json" }.map {
-            try JSONDecoder().decode(KeyboardLayout.self, from: Data(contentsOf: $0))
+            try KeyboardLayout(id: $0.deletingPathExtension().lastPathComponent, data: Data(contentsOf: $0))
+        }.sorted {
+            (first.firstIndex(of: $0.id) ?? first.count, $0.name) <
+            (first.firstIndex(of: $1.id) ?? first.count, $1.name)
         }
     }
 
     /// Connected IDs are ordered from oldest to newest.
-    package static func select(from layouts: [KeyboardLayout], connected: [String]) -> KeyboardLayout {
+    package static func select(from layouts: [KeyboardLayout], connected: [String],
+                               manualID: String? = nil) -> KeyboardLayout {
+        if let manualID, let layout = layouts.first(where: { $0.id == manualID }) { return layout }
         for id in connected.reversed() {
             if let match = layouts.first(where: { $0.devices.contains(id) }) { return match }
         }
-        return layouts.first { $0.devices.isEmpty }!
+        return layouts.first { $0.id == "tkl-87" }!
     }
 }

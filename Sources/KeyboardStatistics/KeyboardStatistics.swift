@@ -26,28 +26,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     let flashes = PassthroughSubject<Int, Never>()
 
     private let keyboards = KeyboardMonitor()
+    let layouts: [KeyboardLayout]
     private(set) var layout: KeyboardLayout
+    var manualLayoutID: String? {
+        didSet {
+            preferences.set(manualLayoutID, forKey: "keyboardLayout")
+            updateLayout(connected: keyboards.identifiers)
+        }
+    }
+
+    private let directory: URL
+    private let preferences: UserDefaults
 
     override init() {
-        let directory = Bundle.main.resourceURL!.appendingPathComponent("Layouts")
-        let layouts = try! KeyboardLayout.load(from: directory)
-        layout = KeyboardLayout.select(from: layouts, connected: keyboards.identifiers)
+        let args = CommandLine.arguments
+        if let index = args.firstIndex(of: "--data-dir") {
+            directory = URL(fileURLWithPath: args[index + 1], isDirectory: true)
+            let suffix = directory.standardizedFileURL.path.replacingOccurrences(of: "/", with: ".")
+            preferences = UserDefaults(suiteName: "io.github.toenola.keyboard-statistics.test" + suffix)!
+        } else {
+            directory = URL.applicationSupportDirectory.appending(path: "io.github.toenola.keyboard-statistics")
+            preferences = .standard
+        }
+        paused = preferences.bool(forKey: "paused")
+        layouts = try! KeyboardLayout.load(from: Bundle.main.resourceURL!.appendingPathComponent("Layouts"))
+        let saved = preferences.string(forKey: "keyboardLayout")
+        let manual = layouts.first { $0.id == saved }?.id
+        manualLayoutID = manual
+        layout = KeyboardLayout.select(from: layouts, connected: keyboards.identifiers, manualID: manual)
         super.init()
         keyboards.onChange = { [weak self] identifiers in
-            guard let self else { return }
-            let next = KeyboardLayout.select(from: layouts, connected: identifiers)
-            guard next.name != self.layout.name else { return }
-            if let selection = self.selection, next.codes[selection] == nil {
-                self.selection = nil
-            }
-            self.showsKeyboardFocus = false
-            self.layout = next
+            self?.updateLayout(connected: identifiers)
         }
+    }
+
+    private func updateLayout(connected: [String]) {
+        let next = KeyboardLayout.select(from: layouts, connected: connected, manualID: manualLayoutID)
+        guard next.id != layout.id else { return }
+        if let selection, next.codes[selection] == nil { self.selection = nil }
+        showsKeyboardFocus = false
+        layout = next
     }
 
     private var today = 0
     private var saveFailed = false
-    private var paused = UserDefaults.standard.bool(forKey: "paused")
+    private var paused: Bool
     private var status: NSStatusItem!
     private var mainWindow: NSWindow?
     private var settingsWindow: NSWindow?
@@ -59,14 +82,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var savedToday = 0
     private var lastHour: LocalHour?
     private var ticks = 0
-
-    private let directory: URL = {
-        let args = CommandLine.arguments
-        if let index = args.firstIndex(of: "--data-dir") {
-            return URL(fileURLWithPath: args[index + 1], isDirectory: true)
-        }
-        return URL.applicationSupportDirectory.appending(path: "io.github.toenola.keyboard-statistics")
-    }()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // SwiftUI also focuses the first key automatically when the window appears.
@@ -92,9 +107,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
         if CommandLine.arguments.contains("--data-dir") {
             openMain()
-        } else if !UserDefaults.standard.bool(forKey: "launched") {
+        } else if !preferences.bool(forKey: "launched") {
             openMain()
-            UserDefaults.standard.set(true, forKey: "launched")
+            preferences.set(true, forKey: "launched")
         }
     }
 
@@ -172,7 +187,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             window.delegate = self
             mainWindow = window
             refresh()
-            let view = NSHostingView(rootView: DashboardView(model: self, keyboardAspect: aspect))
+            let view = NSHostingView(rootView: DashboardView(model: self, keyboardAspect: aspect)
+                .defaultAppStorage(preferences))
             view.sizingOptions = []
             window.contentView = view
             NSLayoutConstraint.activate([
@@ -192,7 +208,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             window.isReleasedWhenClosed = false
             window.title = "设置"
             window.delegate = self
-            let view = NSHostingView(rootView: SettingsView(model: self))
+            let view = NSHostingView(rootView: SettingsView(model: self).defaultAppStorage(preferences))
             window.contentView = view
             window.setContentSize(view.fittingSize)
             window.center()
@@ -303,7 +319,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     @objc private func togglePause() {
         paused.toggle()
-        UserDefaults.standard.set(paused, forKey: "paused")
+        preferences.set(paused, forKey: "paused")
         updateTap()
         if paused { flush() }
         updateStatus()

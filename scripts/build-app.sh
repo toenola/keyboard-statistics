@@ -3,7 +3,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 swift build -j 2 -c release --product KeyboardStatistics
 app="build/键盘统计.app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/Layouts"
+rm -rf "$app/Contents/Resources/Layouts"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/Layouts" "$app/Contents/Resources/Licenses"
+cp Resources/Licenses/* "$app/Contents/Resources/Licenses/"
 cp Resources/Layouts/*.json "$app/Contents/Resources/Layouts/"
 install -m 755 .build/release/KeyboardStatistics "$app/Contents/MacOS/KeyboardStatistics"
 cat > "$app/Contents/Info.plist" <<'PLIST'

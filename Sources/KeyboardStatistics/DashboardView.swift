@@ -39,8 +39,8 @@ struct DashboardView: View {
                     hero(data)
                     Heatmap(layout: layout, areaAspect: keyboardAspect, data: data,
                             theme: theme, model: model, tooltip: tooltip)
-                        .id(layout.name)
-                        .onChange(of: layout.name) { tooltip.position = nil }
+                        .id(layout.id)
+                        .onChange(of: layout.id) { tooltip.position = nil }
                         .padding(.horizontal, 32)
                         .padding(.top, 14)
                     if !data.outside.isEmpty {

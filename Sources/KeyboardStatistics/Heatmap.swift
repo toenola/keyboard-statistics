@@ -19,10 +19,10 @@ struct Heatmap: View {
                 Color.clear.contentShape(Rectangle()).onTapGesture { model.selection = nil }
                 ForEach(layout.keys.indices, id: \.self) { i in
                     let key = layout.keys[i]
-                    let center = key.point(key.width / 2, 0.5)
+                    let center = key.point(key.width / 2, key.height / 2)
                     let label = key.label
                     KeyView(key: key, unit: unit, delay: (key.point().x - bounds.minX) * 0.014,
-                            repeated: layout.repeated.contains(label), theme: theme,
+                            copies: layout.copies[label]!, theme: theme,
                             count: data.counts[label] ?? 0, maximum: data.maximum,
                             selected: data.selection == label,
                             dim: data.report.total > 0 && data.selection != nil
@@ -42,7 +42,7 @@ private struct KeyView: View {
     let key: KeyCap
     let unit: Double
     let delay: Double
-    let repeated: Bool
+    let copies: Int
     let theme: Theme
     let count: Int
     let maximum: Int
@@ -56,13 +56,26 @@ private struct KeyView: View {
     @State private var hovering = false
     @State private var hit = false
 
+    private static let numerals: NumberFormatter = {
+        let formatter = NumberFormatter()
+        formatter.locale = Locale(identifier: "zh-Hans")
+        formatter.numberStyle = .spellOut
+        return formatter
+    }()
+
+    private var copySuffix: String {
+        guard copies > 1 else { return "" }
+        let number = copies == 2 ? "两" : Self.numerals.string(from: NSNumber(value: copies))!
+        return "，\(number)颗合计"
+    }
+
     var body: some View {
         let label = key.label
-        let fn = label == "Fn"
+        let fn = key.code == 63
         let scale = unit / 60
         let shape = RoundedRectangle(cornerRadius: 8 * scale, style: .circular)
         let heat = theme.heat(maximum > 0 ? pow(Double(count) / Double(maximum), 0.8) : 0)
-        let name = keyName(label) + (repeated ? "，两颗合计" : "")
+        let name = fn ? "这颗键不会传给 Mac，无法统计" : keyName(label) + copySuffix
         let fontSize: Double = isLetter(label) ? 19 : label.count > 1 ? 13 : 17
         let highlighted = hovering || (focused && model.showsKeyboardFocus)
         let stroke = selected || hit ? theme.ink : highlighted ? theme.ink.opacity(0.45) : .clear
@@ -76,7 +89,7 @@ private struct KeyView: View {
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.45).delay(delay), value: heat.fill)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2).delay(delay), value: dim)
-        .frame(width: unit * key.width - 5 * scale, height: unit - 5 * scale)
+        .frame(width: unit * key.width - 5 * scale, height: unit * key.height - 5 * scale)
         .overlay {
             if fn {
                 shape.stroke(theme.line, style: StrokeStyle(lineWidth: 1.5 * scale, dash: [4, 4]))
@@ -98,7 +111,7 @@ private struct KeyView: View {
             return .handled
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(fn ? "Fn，无法统计" : "\(name)，\(count.formatted()) 次")
+        .accessibilityLabel(fn ? name : "\(name)，\(count.formatted()) 次")
         .accessibilityAddTraits(fn ? .isStaticText : selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { if !fn { model.select(label) } }
         .onContinuousHover(coordinateSpace: .named("dashboard")) { phase in
@@ -106,7 +119,7 @@ private struct KeyView: View {
             case .active: hovering = true
             case .ended: hovering = false
             }
-            tooltip.hover(phase, name: fn ? "Fn 不会传给 Mac，无法统计" : name, count: fn ? nil : count)
+            tooltip.hover(phase, name: name, count: fn ? nil : count)
         }
         .onReceive(model.flashes) { code in
             guard key.codes.contains(code) else { return }

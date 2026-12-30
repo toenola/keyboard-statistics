@@ -1,8 +1,9 @@
 import ServiceManagement
+import StatsCore
 import SwiftUI
 
 struct SettingsView: View {
-    let model: AppDelegate
+    @Bindable var model: AppDelegate
     @AppStorage("palette") private var palette = Palette.berry
     @State private var login = SMAppService.mainApp.status == .enabled
     @State private var confirming = false
@@ -13,8 +14,16 @@ struct SettingsView: View {
             Section {
                 Toggle("开机启动", isOn: Binding(get: { login }, set: { setLogin($0) }))
                     .toggleStyle(.switch)
-                LabeledContent("当前键盘", value: model.layout.devices.isEmpty
-                               ? "未识别，使用\(model.layout.name)" : model.layout.name)
+                Picker("键盘配列", selection: $model.manualLayoutID) {
+                    Text("自动识别").tag(String?.none)
+                    ForEach(model.layouts) { layout in
+                        Text(layout.name).tag(Optional(layout.id))
+                    }
+                }
+                if model.manualLayoutID == nil {
+                    LabeledContent("当前键盘", value: model.layout.devices.isEmpty
+                                   ? "未识别，使用\(model.layout.name)" : model.layout.name)
+                }
                 LabeledContent("热力图配色") {
                     HStack(spacing: 4) {
                         ForEach(Palette.allCases, id: \.self) { option in
@@ -43,7 +52,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 450, height: 276)
+        .frame(width: 450, height: 320)
         .alert("清空全部统计数据？", isPresented: $confirming) {
             Button("取消", role: .cancel) {}
             Button("清空数据", role: .destructive) {
