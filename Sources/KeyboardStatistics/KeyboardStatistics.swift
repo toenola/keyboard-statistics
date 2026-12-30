@@ -24,6 +24,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     var selection: String?
     let flashes = PassthroughSubject<Int, Never>()
 
+    private let keyboards = KeyboardMonitor()
+    private(set) var layout: KeyboardLayout
+
+    override init() {
+        let directory = Bundle.main.resourceURL!.appendingPathComponent("Layouts")
+        let layouts = try! KeyboardLayout.load(from: directory)
+        layout = KeyboardLayout.select(from: layouts, connected: keyboards.identifiers)
+        super.init()
+        keyboards.onChange = { [weak self] identifiers in
+            guard let self else { return }
+            let next = KeyboardLayout.select(from: layouts, connected: identifiers)
+            guard next.name != self.layout.name else { return }
+            if let selection = self.selection, next.codes[selection] == nil {
+                self.selection = nil
+            }
+            self.layout = next
+        }
+    }
+
     private var today = 0
     private var saveFailed = false
     private var paused = UserDefaults.standard.bool(forKey: "paused")
@@ -126,7 +145,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         NSApp.setActivationPolicy(.regular)
         if mainWindow == nil {
             let available = NSScreen.main!.visibleFrame
-            let layout = KeyboardLayout.alice
             let aspect = layout.bounds.width / layout.bounds.height
             // Reserve the fixed header, summary, off-layout line and rankings.
             let width = min(1120, max(940, (available.height - 456) * aspect + 64))
@@ -142,7 +160,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             window.delegate = self
             mainWindow = window
             refresh()
-            let view = NSHostingView(rootView: DashboardView(model: self, layout: layout))
+            let view = NSHostingView(rootView: DashboardView(model: self, keyboardAspect: aspect))
             view.sizingOptions = []
             window.contentView = view
             NSLayoutConstraint.activate([

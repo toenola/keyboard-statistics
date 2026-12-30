@@ -217,6 +217,25 @@ private func futureAndDeletion(_ directory: URL) throws {
     }
 }
 
+private func layoutChecks() throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+    let layouts = try KeyboardLayout.load(from: root.appendingPathComponent("Resources/Layouts"))
+    let spring = KeyboardLayout.select(from: layouts, connected: ["4F53:5350", "FFFF:FFFF"])
+    let standard = KeyboardLayout.select(from: layouts, connected: ["FFFF:FFFF"])
+    check(spring.name == "OwLab Spring" && spring.keys.count == 67)
+    check(standard.name == "标准 87 键" && standard.keys.count == 87)
+    check(KeyboardLayout.select(from: layouts, connected: []).name == standard.name)
+    check(layouts.flatMap(\.keys).allSatisfy { Keys.labels[$0.code] != nil })
+    check(spring.codes["⌘"] == [55, 54] && standard.codes["⌥"] == [58, 61])
+    check(standard.codes["Ins"] == [114] && spring.codes["Ins"] == nil)
+    let fixture = Data(#"{"name":"Second","devices":["1234:5678"],"keys":[]}"#.utf8)
+    let second = try JSONDecoder().decode(KeyboardLayout.self, from: fixture)
+    let both = layouts + [second]
+    check(KeyboardLayout.select(from: both, connected: ["4F53:5350", "1234:5678"]).name == second.name)
+    check(KeyboardLayout.select(from: both, connected: ["1234:5678", "4F53:5350"]).name == spring.name)
+}
+
 private func run() throws {
     let args = CommandLine.arguments
     if args.count == 3 && args[1] == "--seed-demo" {
@@ -230,6 +249,7 @@ private func run() throws {
     let root = base.appendingPathComponent(UUID().uuidString)
     defer { try? files.removeItem(at: root) }
     rules()
+    try layoutChecks()
     try persistence(root.appendingPathComponent("persistence"))
     try queries(root.appendingPathComponent("queries"))
     try futureAndDeletion(root.appendingPathComponent("deletion"))

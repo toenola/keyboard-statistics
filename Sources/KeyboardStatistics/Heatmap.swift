@@ -1,8 +1,10 @@
 import Combine
+import StatsCore
 import SwiftUI
 
 struct Heatmap: View {
     let layout: KeyboardLayout
+    let areaAspect: Double
     let data: DashboardData
     let theme: Theme
     let model: AppDelegate
@@ -11,7 +13,8 @@ struct Heatmap: View {
     var body: some View {
         GeometryReader { geometry in
             let bounds = layout.bounds
-            let unit = geometry.size.width / bounds.width
+            let size = geometry.size
+            let unit = min(size.width / bounds.width, size.height / bounds.height)
             ZStack(alignment: .topLeading) {
                 Color.clear.contentShape(Rectangle()).onTapGesture { model.selection = nil }
                 ForEach(layout.keys.indices, id: \.self) { i in
@@ -26,11 +29,12 @@ struct Heatmap: View {
                                 && data.selection != label && !data.related.contains(label),
                             model: model, tooltip: tooltip)
                         .rotationEffect(.degrees(key.rotation))
-                        .position(x: (center.x - bounds.minX) * unit, y: (center.y - bounds.minY) * unit)
+                        .position(x: size.width / 2 + (center.x - bounds.midX) * unit,
+                                  y: size.height / 2 + (center.y - bounds.midY) * unit)
                 }
             }
         }
-        .aspectRatio(layout.bounds.width / layout.bounds.height, contentMode: .fit)
+        .aspectRatio(areaAspect, contentMode: .fit)
     }
 }
 

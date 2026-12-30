@@ -3,7 +3,8 @@ import SwiftUI
 
 struct DashboardView: View {
     let model: AppDelegate
-    let layout: KeyboardLayout
+    let keyboardAspect: Double
+    private var layout: KeyboardLayout { model.layout }
     @AppStorage("palette") private var palette = Palette.berry
     @Environment(\.colorScheme) private var scheme
     @State private var tooltip = Tooltip()
@@ -36,7 +37,10 @@ struct DashboardView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     hero(data)
-                    Heatmap(layout: layout, data: data, theme: theme, model: model, tooltip: tooltip)
+                    Heatmap(layout: layout, areaAspect: keyboardAspect, data: data,
+                            theme: theme, model: model, tooltip: tooltip)
+                        .id(layout.name)
+                        .onChange(of: layout.name) { tooltip.position = nil }
                         .padding(.horizontal, 32)
                         .padding(.top, 14)
                     if !data.outside.isEmpty {
