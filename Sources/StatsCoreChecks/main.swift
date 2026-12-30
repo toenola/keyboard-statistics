@@ -179,6 +179,16 @@ private func queries(_ directory: URL) throws {
     check(late.comparison == nil)
     let past = try store.report(.month, offset: -1, now: date(4, 4, 2))!
     check(past.comparison?.previous == 33 && past.comparison?.current == 72)
+    check(week.distribution(for: [8, 6]) == [2, 0, 0, 0, 0, 5, 6])
+    check(all.hasData)
+    check(try store.appList(in: all.period, pending: Counts()).count == 2)
+    let counter = Counter()
+    counter.record(copy, at: LocalHour(now), app: browser)
+    try store.clear()
+    counter.clear()
+    try counter.flush(to: store)
+    let cleared = try store.report(.all, now: now, pending: counter.snapshot)!
+    check(!cleared.hasData && cleared.total == 0 && cleared.shortcuts.isEmpty && cleared.apps.isEmpty)
 }
 
 private func run() throws {

@@ -1,42 +1,42 @@
 import AppKit
+import Combine
 import StatsCore
 import SwiftUI
 
 @main
-struct KeyboardStatistics: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) private var model
-
-    var body: some Scene {
-        MenuBarExtra {
-            Text("今日按键 \(model.today.formatted()) 次")
-            if model.saveFailed { Text("保存失败") }
-            if !model.hasPermission {
-                Button("允许输入监控…") { model.requestPermission() }
-            }
-            Divider()
-            Button(model.paused ? "继续统计" : "暂停统计") { model.togglePause() }
-            Button("退出") { NSApp.terminate(nil) }.keyboardShortcut("q")
-        } label: {
-            HStack {
-                if model.paused { Image(systemName: "pause.fill") }
-                Text(model.today.formatted())
-            }
-        }
+struct KeyboardStatistics {
+    @MainActor static func main() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        withExtendedLifetime(delegate) { app.run() }
     }
 }
 
-@MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
-    @Published private(set) var today = 0
-    @Published private(set) var saveFailed = false
-    @Published private(set) var hasPermission = false
-    @Published private(set) var paused = UserDefaults.standard.bool(forKey: "paused")
+@MainActor @Observable
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
+    private(set) var hasPermission = false
+    private(set) var report: Report?
+    private(set) var apps: [AppIdentity] = []
+    private(set) var filter: AppIdentity?
+    private(set) var range: StatsRange = .day
+    private(set) var offset = 0
+    var selection: String?
+    let flashes = PassthroughSubject<Int, Never>()
 
-    private let counter = Counter()
+    private var today = 0
+    private var saveFailed = false
+    private var paused = UserDefaults.standard.bool(forKey: "paused")
+    private var status: NSStatusItem!
+    private var mainWindow: NSWindow?
+    private var settingsWindow: NSWindow?
+    private var visible = false
     private var store: StatsStore?
+    private let counter = Counter()
     private var tap: KeyboardTap?
     private var day = ""
     private var savedToday = 0
+    private var lastHour: LocalHour?
     private var ticks = 0
 
     private let directory: URL = {
@@ -56,15 +56,197 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         } catch {
             saveFailed = true
         }
+        configureMenus()
         updateTap()
         updateTotal()
         let timer = Timer(timeInterval: 1, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
+        timer.tolerance = 0.1
         RunLoop.main.add(timer, forMode: .common)
+
+        if CommandLine.arguments.contains("--data-dir") {
+            openMain()
+        } else if !UserDefaults.standard.bool(forKey: "launched") {
+            openMain()
+            UserDefaults.standard.set(true, forKey: "launched")
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         tap?.stop()
         flush()
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        openMain()
+        return true
+    }
+
+    private func configureMenus() {
+        status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        status.button?.imagePosition = .imageLeading
+        let statusMenu = NSMenu()
+        statusMenu.delegate = self
+        menuNeedsUpdate(statusMenu)
+        status.menu = statusMenu
+        updateStatus()
+
+        let bar = NSMenu()
+        let menu = NSMenu()
+        bar.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = menu
+        menu.addItem(withTitle: "设置…", action: #selector(openSettings), keyEquivalent: ",").target = self
+        menu.addItem(withTitle: "关闭窗口", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "退出键盘统计", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        NSApp.mainMenu = bar
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        menu.addItem(withTitle: "今日按键 \(today.formatted()) 次", action: nil, keyEquivalent: "")
+        if saveFailed { menu.addItem(withTitle: "保存失败", action: nil, keyEquivalent: "") }
+        if !hasPermission {
+            menu.addItem(withTitle: "允许输入监控…", action: #selector(requestPermission), keyEquivalent: "").target = self
+        }
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "打开主窗口", action: #selector(openMain), keyEquivalent: "").target = self
+        menu.addItem(withTitle: paused ? "继续统计" : "暂停统计", action: #selector(togglePause), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "设置…", action: #selector(openSettings), keyEquivalent: ",").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "退出", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    }
+
+    private func updateStatus() {
+        status.button?.title = today.formatted()
+        status.button?.image = paused ? NSImage(systemSymbolName: "pause.fill", accessibilityDescription: "已暂停") : nil
+    }
+
+    @objc private func openMain() {
+        NSApp.setActivationPolicy(.regular)
+        if mainWindow == nil {
+            let available = NSScreen.main!.visibleFrame
+            let layout = KeyboardLayout.alice
+            let aspect = layout.bounds.width / layout.bounds.height
+            // Reserve the fixed header, summary, off-layout line and rankings.
+            let width = min(1120, max(940, (available.height - 456) * aspect + 64))
+            let height = min(available.height, 456 + (width - 64) / aspect)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
+                                  styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                                  backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.title = "键盘统计"
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.titlebarSeparatorStyle = .none
+            window.contentMinSize = NSSize(width: 940, height: 640)
+            window.delegate = self
+            mainWindow = window
+            refresh()
+            let view = NSHostingView(rootView: DashboardView(model: self, layout: layout))
+            view.sizingOptions = []
+            window.contentView = view
+            window.center()
+        }
+        mainWindow?.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+    }
+
+    @objc private func openSettings() {
+        if settingsWindow == nil {
+            let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable],
+                                  backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.title = "设置"
+            window.delegate = self
+            let view = NSHostingView(rootView: SettingsView(model: self))
+            window.contentView = view
+            window.setContentSize(view.fittingSize)
+            window.center()
+            settingsWindow = window
+        }
+        settingsWindow?.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        if notification.object as? NSWindow === mainWindow {
+            visible = false
+            tap?.onPress(nil)
+            mainWindow = nil
+            NSApp.setActivationPolicy(.accessory)
+        } else {
+            settingsWindow = nil
+        }
+    }
+
+    func windowDidChangeOcclusionState(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === mainWindow else { return }
+        visible = window.occlusionState.contains(.visible)
+        if visible {
+            if hasPermission != CGPreflightListenEventAccess() { updateTap() }
+            refresh()
+        }
+        connectFlashes()
+    }
+
+    private func connectFlashes() {
+        guard visible else {
+            tap?.onPress(nil)
+            return
+        }
+        tap?.onPress { [weak self] code in
+            guard let self, self.visible else { return }
+            self.flashes.send(code)
+        }
+    }
+
+    func show(_ range: StatsRange, offset: Int = 0) {
+        self.range = range
+        self.offset = offset
+        refresh()
+    }
+
+    func filterBy(_ app: AppIdentity?) {
+        filter = app
+        refresh()
+    }
+
+    func select(_ label: String) {
+        selection = selection == label ? nil : label
+    }
+
+    private func refresh() {
+        guard let store else { return }
+        let pending = counter.snapshot
+        let now = Date()
+        do {
+            let result = try store.report(range, offset: offset, now: now, appID: filter?.id, pending: pending)
+            if let result {
+                if filter == nil {
+                    apps = result.apps.map(\.app)
+                } else {
+                    apps = try store.appList(in: result.period, pending: pending)
+                }
+            }
+            report = result
+            lastHour = LocalHour(now)
+        } catch {
+            saveFailed = true
+        }
+    }
+
+    func clearData() throws {
+        guard let store else { throw CocoaError(.fileWriteUnknown) }
+        try store.clear()
+        counter.clear()
+        savedToday = 0
+        today = 0
+        day = ""
+        saveFailed = false
+        filter = nil
+        selection = nil
+        offset = 0
+        updateStatus()
+        if visible { refresh() }
     }
 
     private func identity(_ app: NSRunningApplication?) -> AppIdentity {
@@ -75,24 +257,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     @objc private func activated(_ notification: Notification) {
         let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
         tap?.activate(identity(app))
+        if !hasPermission && CGPreflightListenEventAccess() { updateTap() }
     }
 
-    func requestPermission() {
+    @objc func requestPermission() {
         CGRequestListenEventAccess()
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")!)
     }
 
-    func togglePause() {
+    @objc private func togglePause() {
         paused.toggle()
         UserDefaults.standard.set(paused, forKey: "paused")
         updateTap()
         if paused { flush() }
+        updateStatus()
     }
 
     private func updateTap() {
         hasPermission = CGPreflightListenEventAccess()
         if hasPermission && !paused {
             tap = KeyboardTap(counter: counter, frontmost: identity(NSWorkspace.shared.frontmostApplication))
+            connectFlashes()
         } else {
             tap?.stop()
             tap = nil
@@ -100,13 +285,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     }
 
     @objc private func tick() {
-        if CGPreflightListenEventAccess() != hasPermission { updateTap() }
         ticks += 1
         if ticks == 5 {
             ticks = 0
             flush()
         }
+        let previous = today
         updateTotal()
+        guard visible else { return }
+        if CGPreflightListenEventAccess() != hasPermission { updateTap() }
+        if previous != today || lastHour != LocalHour(Date()) { refresh() }
     }
 
     @objc private func flush() {
@@ -114,7 +302,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         do {
             if store == nil { store = try StatsStore(directory: directory) }
             try counter.flush(to: store!)
-            day = "" // Reload the persisted baseline on the next menu update.
+            day = ""
             saveFailed = false
         } catch {
             saveFailed = true
@@ -133,6 +321,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
             }
         }
         let value = savedToday + counter.snapshot.total(on: current)
-        if today != value { today = value }
+        if today != value {
+            today = value
+            updateStatus()
+        }
     }
 }

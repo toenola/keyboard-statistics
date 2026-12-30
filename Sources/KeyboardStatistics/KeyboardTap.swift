@@ -7,6 +7,8 @@ import StatsCore
 // is serialized with stop(), so no event can enter the counter after the final flush.
 final class KeyboardTap: @unchecked Sendable {
     private let app: OSAllocatedUnfairLock<AppIdentity?>
+    typealias Flash = @MainActor @Sendable (Int) -> Void
+    private let flash = OSAllocatedUnfairLock<Flash?>(initialState: nil)
     private let counter: Counter
     private var port: CFMachPort!
 
@@ -31,6 +33,10 @@ final class KeyboardTap: @unchecked Sendable {
             // The tap callback holds an unretained pointer to this instance.
             withExtendedLifetime(self) { CFRunLoopRun() }
         }
+    }
+
+    func onPress(_ notify: Flash?) {
+        flash.withLock { $0 = notify }
     }
 
     func activate(_ frontmost: AppIdentity) {
@@ -61,6 +67,9 @@ final class KeyboardTap: @unchecked Sendable {
         app.withLock { current in
             if let current {
                 counter.record(press, at: time, app: current)
+                if let notify = flash.withLock({ $0 }) {
+                    DispatchQueue.main.async { notify(code) }
+                }
             }
         }
     }

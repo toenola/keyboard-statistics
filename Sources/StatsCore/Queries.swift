@@ -16,6 +16,14 @@ public struct Report: Sendable {
     public let shortcuts: [(press: Press, count: Int)]
     public let apps: [(app: AppIdentity, count: Int)]
     public let comparison: Comparison?
+    public let hasData: Bool
+    fileprivate let byKey: [Int: [String: Int]]
+
+    public func distribution(for codes: [Int]) -> [Int] {
+        period.buckets.map { bucket in
+            codes.reduce(0) { $0 + (byKey[$1]?[bucket] ?? 0) }
+        }
+    }
 }
 
 extension StatsStore {
@@ -38,6 +46,7 @@ extension StatsStore {
         let appFilter = appID == nil ? "" : " AND app=?"
         let appParams = appID.map { [Parameter.text($0)] } ?? []
         let params = [Parameter.text(days.lowerBound), .text(days.upperBound)] + appParams
+        var byKey: [Int: [String: Int]] = [:]
         var keys: [Int: Int] = [:]
         var distribution: [String: Int] = [:]
         var apps: [String: Int] = [:]
@@ -49,6 +58,7 @@ extension StatsStore {
             if keyCodes?.contains(code) ?? true {
                 keys[code, default: 0] += count
                 distribution[bucket, default: 0] += count
+                byKey[code, default: [:]][bucket, default: 0] += count
             }
         }
         try Statement(db, """
@@ -110,6 +120,25 @@ extension StatsStore {
             }
         return Report(period: period, total: apps.values.reduce(0, +), keyCounts: keys,
                       distribution: period.buckets.map { distribution[$0, default: 0] },
-                      shortcuts: rankedShortcuts, apps: rankedApps, comparison: comparison)
+                      shortcuts: rankedShortcuts, apps: rankedApps, comparison: comparison,
+                      hasData: first != nil, byKey: byKey)
+    }
+}
+
+extension StatsStore {
+    /// Keep other apps available in the menu while filtering the visible report.
+    public func appList(in period: Period, pending: Counts) throws -> [AppIdentity] {
+        var names: [String: String] = [:]
+        try Statement(db, """
+            SELECT DISTINCT app, name FROM key_counts JOIN apps ON apps.id=app
+            WHERE day BETWEEN ? AND ?
+            """).run([.text(period.startDay), .text(period.endDay)]) {
+                names[$0.text(0)] = $0.text(1)
+            }
+        for row in pending.rows.keys where (period.startDay...period.endDay).contains(row.time.day) {
+            names[row.appID] = pending.apps[row.appID]
+        }
+        return names.map { AppIdentity(id: $0.key, name: $0.value) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 }

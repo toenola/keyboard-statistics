@@ -68,6 +68,10 @@ public final class Counter: Sendable {
         pending.withLock { $0.add(press, at: time, app: app) }
     }
 
+    public func clear() {
+        pending.withLock { $0 = Counts() }
+    }
+
     public var snapshot: Counts { pending.withLock { $0 } }
 
     // Never hold the event thread's lock during disk I/O.

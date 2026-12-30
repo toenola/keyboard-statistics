@@ -86,6 +86,15 @@ public final class StatsStore {
         guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else { throw StoreError.database }
     }
 
+    public func clear() throws {
+        do {
+            try execute("BEGIN; DELETE FROM shortcuts; DELETE FROM key_counts; DELETE FROM apps; COMMIT;")
+        } catch {
+            try? execute("ROLLBACK")
+            throw error
+        }
+    }
+
     package func write(_ batch: Counts) throws {
         let app = try Statement(db, "INSERT INTO apps VALUES (?, ?) ON CONFLICT DO UPDATE SET name=excluded.name")
         let key = try Statement(db, """

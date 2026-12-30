@@ -1,0 +1,111 @@
+import Combine
+import SwiftUI
+
+struct Heatmap: View {
+    let layout: KeyboardLayout
+    let data: DashboardData
+    let theme: Theme
+    let model: AppDelegate
+    let tooltip: Tooltip
+
+    var body: some View {
+        GeometryReader { geometry in
+            let bounds = layout.bounds
+            let unit = geometry.size.width / bounds.width
+            ZStack(alignment: .topLeading) {
+                Color.clear.contentShape(Rectangle()).onTapGesture { model.selection = nil }
+                ForEach(layout.keys.indices, id: \.self) { i in
+                    let key = layout.keys[i]
+                    let center = key.point(key.width / 2, 0.5)
+                    let label = key.label
+                    KeyView(key: key, unit: unit, delay: (key.point().x - bounds.minX) * 0.014,
+                            repeated: layout.repeated.contains(label), theme: theme,
+                            count: data.counts[label] ?? 0, maximum: data.maximum,
+                            selected: data.selection == label,
+                            dim: data.report.total > 0 && data.selection != nil
+                                && data.selection != label && !data.related.contains(label),
+                            model: model, tooltip: tooltip)
+                        .rotationEffect(.degrees(key.rotation))
+                        .position(x: (center.x - bounds.minX) * unit, y: (center.y - bounds.minY) * unit)
+                }
+            }
+        }
+        .aspectRatio(layout.bounds.width / layout.bounds.height, contentMode: .fit)
+    }
+}
+
+private struct KeyView: View {
+    let key: KeyCap
+    let unit: Double
+    let delay: Double
+    let repeated: Bool
+    let theme: Theme
+    let count: Int
+    let maximum: Int
+    let selected: Bool
+    let dim: Bool
+    let model: AppDelegate
+    let tooltip: Tooltip
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @FocusState private var focused: Bool
+    @State private var hovering = false
+    @State private var hit = false
+
+    var body: some View {
+        let label = key.label
+        let fn = label == "Fn"
+        let scale = unit / 60
+        let shape = RoundedRectangle(cornerRadius: 8 * scale, style: .circular)
+        let heat = theme.heat(maximum > 0 ? pow(Double(count) / Double(maximum), 0.8) : 0)
+        let name = keyName(label) + (repeated ? "，两颗合计" : "")
+        let fontSize: Double = isLetter(label) ? 19 : label.count > 1 ? 13 : 17
+        let stroke = selected || hit ? theme.ink : hovering || focused ? theme.ink.opacity(0.45) : .clear
+
+        ZStack {
+            shape.fill(fn ? .clear : heat.fill).opacity(dim ? 0.32 : 1)
+            Text(label == "Space" ? "空格" : label)
+                .font(.system(size: fontSize * scale, weight: .medium))
+                .foregroundStyle(fn ? theme.secondary : dim ? theme.ink : heat.text)
+                .opacity(dim ? 0.55 : 1)
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.45).delay(delay), value: heat.fill)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2).delay(delay), value: dim)
+        .frame(width: unit * key.width - 5 * scale, height: unit - 5 * scale)
+        .overlay {
+            if fn {
+                shape.stroke(theme.line, style: StrokeStyle(lineWidth: 1.5 * scale, dash: [4, 4]))
+            } else {
+                shape.stroke(stroke, lineWidth: 2.5 * scale)
+            }
+        }
+        .contentShape(shape)
+        .onTapGesture { if !fn { model.select(label) } }
+        .focusable(!fn, interactions: .edit)
+        .focused($focused)
+        .focusEffectDisabled()
+        .onKeyPress(keys: [.return, .space]) { _ in
+            model.select(label)
+            return .handled
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(fn ? "Fn，无法统计" : "\(name)，\(count.formatted()) 次")
+        .accessibilityAddTraits(fn ? .isStaticText : selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { if !fn { model.select(label) } }
+        .onContinuousHover(coordinateSpace: .named("dashboard")) { phase in
+            switch phase {
+            case .active: hovering = true
+            case .ended: hovering = false
+            }
+            tooltip.hover(phase, name: fn ? "Fn 不会传给 Mac，无法统计" : name, count: fn ? nil : count)
+        }
+        .onReceive(model.flashes) { code in
+            guard key.codes.contains(code) else { return }
+            hit = true
+            Task {
+                try? await Task.sleep(for: .milliseconds(140))
+                hit = false
+            }
+        }
+    }
+}
