@@ -1,18 +1,67 @@
 # 键盘统计
 
-一款常驻菜单栏的 macOS App，统计你每天按了多少次键，并用键盘热力图展示哪些键用得最多。
+一款常驻菜单栏的 macOS App，统计你每天按了多少次键，并用**和你手上那把键盘布局一致**的热力图，展示哪些键用得最多。
 
-![主窗口，图中为示例数据](docs/main-window.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/main-window-dark.png">
+  <img src="docs/main-window.png" alt="键盘统计主窗口">
+</picture>
+
+> 本页截图均为示例数据。
+
+## 键盘配列
+
+很多键盘统计工具只画一种标准键盘。这里内置了 23 种配列，倾斜、直列、左右分体都按键的位置和角度画出来。
+
+| | |
+|:---:|:---:|
+| ![OwLab Spring](docs/layouts/owlab-spring.png)<br>OwLab Spring（Alice 类） | ![标准 87 键](docs/layouts/tkl-87.png)<br>标准 87 键 |
+| ![75%](docs/layouts/75-ansi.png)<br>75% | ![60%](docs/layouts/60-ansi.png)<br>60% |
+| ![Corne](docs/layouts/corne-6.png)<br>Corne | ![Planck](docs/layouts/planck.png)<br>Planck |
+| ![Glove80](docs/layouts/glove80.png)<br>Glove80 | ![Kyria](docs/layouts/kyria.png)<br>Kyria |
+| ![Redox](docs/layouts/redox.png)<br>Redox | ![Kinesis Advantage360](docs/layouts/advantage360.png)<br>Kinesis Advantage360 |
+
+- **自动识别**：插上能识别的键盘会自动切换，拔掉后切回。认不出时显示标准 87 键。目前能自动识别 OwLab Spring。
+- **手动选择**：在“设置 → 键盘配列”里选，选择会记住。
+- **换配列不影响数据**：统计按键码保存，换配列只改变显示方式。
+- **不在图上的键也照样计数**：会列在键盘下方，例如用 Fn 组合打出的方向键。
+
+分体键盘按默认键位显示。如果你改过键，次数仍然准确，只是会显示在默认位置上。
 
 ## 功能
 
-- **键盘热力图**：按得越多颜色越深，鼠标悬停可看次数。点一个键，可单独看它的趋势和相关组合键。
-- **多种配列**：内置 23 种，包括 60%、65%、75%、87 键、Planck、Corne、Lily58、Glove80 等。能自动识别的键盘会直接切换，其余可在设置里手动选择。
-- **时间范围**：按日、周、月或全部查看，并与上一段时间对比。
-- **排行**：常用字母和常用组合键。
-- **按 App 筛选**：单独看在某个 App 里的按键情况。
-- **菜单栏计数**：随时看到今天的按键次数，也可以暂停统计。
-- **外观**：三种热力图配色，深浅色跟随系统。
+### 键盘热力图
+
+- 按得越多颜色越深，颜色连续变化，不分档。
+- 鼠标悬停可看某个键的次数；主窗口打开时，按下的键会亮一下。
+- 点一个键，只看它：次数、随时间的变化，以及包含它的组合键。按 Esc 或点空白处返回。
+
+### 时间与趋势
+
+- 按日、周、月或全部查看，可以往前翻。
+- 与上一段时间对比。今天还没过完时，只和昨天的同一时间比。
+- 查看一天中哪些小时、一段时间里哪几天按键最多。
+
+### 排行
+
+- **常用字母**：用得最多的字母和次数。
+- **常用组合键**：⌘C、⌘Tab、⇧1 等，常见的会注明用途，例如“复制”“切换 App”。
+
+### 按 App 查看
+
+在右上角选一个 App，热力图、趋势和排行都只统计在这个 App 里的按键。
+
+### 菜单栏
+
+- 随时看到今天的按键次数。
+- 可以暂停和继续统计，暂停状态重启后仍会保留。
+- 关闭主窗口后，Dock 图标随之隐藏，统计继续。
+
+### 外观与设置
+
+- 三种热力图配色：莓红、靛蓝、青绿。
+- 深浅色跟随系统；系统开启“减弱动态效果”时不播放动画。
+- 可设为开机启动。
 
 ## 隐私
 
@@ -82,8 +131,12 @@ swift build
 | `Resources/Layouts` | 键盘配列 |
 | `design` | 界面设计稿 |
 
-## 配列数据来源
+## 开源协议
+
+本项目使用 [GPL-3.0](LICENSE) 协议。你可以使用、修改和再发布，再发布时需要以同样的协议公开源代码。
+
+配列数据来源：
 
 - 60%、65%、75%、直列、分体和 Reviung 系列转换自 [ZMK](https://github.com/zmkfirmware/zmk)，使用 MIT 协议，版权说明见 [Resources/Licenses/ZMK.txt](Resources/Licenses/ZMK.txt)。
-- OwLab Spring 的坐标整理自 [VIA](https://github.com/the-via/keyboards) 的键盘定义，该仓库使用 GPL-3.0 协议。
+- OwLab Spring 的坐标整理自 [VIA](https://github.com/the-via/keyboards) 的键盘定义，使用 GPL-3.0 协议。
 - 标准 87 键按通用尺寸编写。
