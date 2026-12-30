@@ -11,7 +11,7 @@
 
 ## 键盘配列
 
-很多键盘统计工具只画一种标准键盘。这里内置了 23 种配列，倾斜、直列、左右分体都按键的位置和角度画出来。
+很多键盘统计工具只画一种标准键盘。这里收录了约 3,000 把键盘、2,300 多种布局，倾斜、直列、左右分体都按键的位置和角度画出来。
 
 | | |
 |:---:|:---:|
@@ -19,14 +19,21 @@
 | ![75%](docs/layouts/75-ansi.png)<br>75% | ![60%](docs/layouts/60-ansi.png)<br>60% |
 | ![Corne](docs/layouts/corne-6.png)<br>Corne | ![Planck](docs/layouts/planck.png)<br>Planck |
 | ![Glove80](docs/layouts/glove80.png)<br>Glove80 | ![Kyria](docs/layouts/kyria.png)<br>Kyria |
+| ![ProjectKB Alice](docs/layouts/projectkb-alice.png)<br>ProjectKB Alice | ![Keychron Q6](docs/layouts/keychron-q6.png)<br>Keychron Q6 |
 | ![Redox](docs/layouts/redox.png)<br>Redox | ![Kinesis Advantage360](docs/layouts/advantage360.png)<br>Kinesis Advantage360 |
 
-- **自动识别**：插上能识别的键盘会自动切换，拔掉后切回。认不出时显示标准 87 键。目前能自动识别 OwLab Spring。
-- **手动选择**：在“设置 → 键盘配列”里选，选择会记住。
+- **自动识别**：插上键盘就会切换到对应布局，拔掉后切回。目前能识别 2,300 多个键盘型号编号，认不出时显示标准 87 键。
+- **手动选择**：在“设置 → 键盘配列”里按名称或厂商搜索，选择会记住。
 - **换配列不影响数据**：统计按键码保存，换配列只改变显示方式。
 - **不在图上的键也照样计数**：会列在键盘下方，例如用 Fn 组合打出的方向键。
 
-分体键盘按默认键位显示。如果你改过键，次数仍然准确，只是会显示在默认位置上。
+<img src="docs/keyboard-picker.png" alt="搜索键盘配列" width="420">
+
+几点说明：
+
+- 键盘按出厂默认键位显示。如果你改过键，次数仍然准确，只是会显示在默认位置上。
+- 布局由脚本批量转换，没有逐把核对，个别键盘可能有偏差。
+- 有些不同型号的键盘共用同一个编号，布局又不一样，这时不会自动猜，需要手动选择。
 
 ## 功能
 
@@ -102,9 +109,17 @@ swift build
 .build/debug/StatsCoreChecks
 ```
 
-## 添加配列
+## 键盘数据
 
-每种配列是 `Resources/Layouts/` 里的一个 JSON 文件：
+`Resources/keyboards.sqlite` 由脚本从 QMK 和 VIA 的键盘定义生成。更新时先下载这两个仓库，再运行：
+
+```bash
+python3 scripts/import-layouts.py <qmk_firmware 目录> <via keyboards 目录> Resources/keyboards.sqlite
+```
+
+只收录 26 个字母齐全的键盘，数字小键盘和宏键盘不收。
+
+也可以手动添加配列。每种配列是 `Resources/Layouts/` 里的一个 JSON 文件：
 
 ```json
 {
@@ -128,7 +143,9 @@ swift build
 | `Sources/StatsCore` | 计数规则、存储、查询和配列读取 |
 | `Sources/KeyboardStatistics` | 界面、按键监听和键盘识别 |
 | `Sources/StatsCoreChecks` | 自动检查 |
-| `Resources/Layouts` | 键盘配列 |
+| `Resources/Layouts` | 常用配列 |
+| `Resources/keyboards.sqlite` | 从 QMK 和 VIA 转换的键盘数据 |
+| `scripts` | 打包和键盘数据转换 |
 | `design` | 界面设计稿 |
 
 ## 开源协议
@@ -137,6 +154,7 @@ swift build
 
 配列数据来源：
 
+- 约 3,000 把键盘转换自 [QMK Firmware](https://github.com/qmk/qmk_firmware)（以 GPL-2.0-or-later 为主）和 [VIA](https://github.com/the-via/keyboards)（GPL-3.0），版本和修改说明见 [NOTICE.txt](Resources/Licenses/NOTICE.txt)。
 - 60%、65%、75%、直列、分体和 Reviung 系列转换自 [ZMK](https://github.com/zmkfirmware/zmk)，使用 MIT 协议，版权说明见 [Resources/Licenses/ZMK.txt](Resources/Licenses/ZMK.txt)。
 - OwLab Spring 的坐标整理自 [VIA](https://github.com/the-via/keyboards) 的键盘定义，使用 GPL-3.0 协议。
 - 标准 87 键按通用尺寸编写。
