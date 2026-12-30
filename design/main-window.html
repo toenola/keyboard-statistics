@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>主窗口界面稿</title>
+<style>
+:root{
+  --desk:#e4e5e7; --win:#fff; --ink:#1b1c1e; --ink2:#63666b; --line:#e8e9eb; --ctl:#f0f1f2; --ctl-on:#fff;
+  --shadow:0 0 0 .5px rgba(0,0,0,.16),0 24px 60px rgba(0,0,0,.18); --hue:355;
+  --mark:oklch(.56 .17 var(--hue)); --mark-soft:oklch(.88 .055 var(--hue)); color-scheme:light;
+}
+[data-theme=dark]{
+  --desk:#0e0f10; --win:#1b1c1e; --ink:#eeeff0; --ink2:#a0a3a8; --line:#2e3033; --ctl:#2a2c2f; --ctl-on:#46494d;
+  --shadow:0 0 0 .5px rgba(255,255,255,.18),0 24px 60px rgba(0,0,0,.6);
+  --mark:oklch(.70 .15 var(--hue)); --mark-soft:oklch(.38 .06 var(--hue)); color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--desk);color:var(--ink);font:13px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC",system-ui,sans-serif;padding:20px 24px 40px;transition:background .3s}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
+.review{max-width:1120px;margin:0 auto 16px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;color:var(--ink2)}
+.review p{margin:0 auto 0 0}
+.seg{display:inline-flex;background:var(--ctl);border-radius:8px;padding:2px}
+.review .seg{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.seg button{border:0;background:none;border-radius:6px;padding:4px 14px;min-height:26px;cursor:pointer;color:var(--ink2);white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--ctl-on);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.14)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+
+.win{max-width:1120px;margin:auto;background:var(--win);border-radius:12px;box-shadow:var(--shadow);overflow:hidden;transition:background .3s}
+.bar{display:flex;align-items:center;gap:14px;padding:12px 16px}
+.lights{display:flex;gap:8px;margin-right:8px}.lights i{width:12px;height:12px;border-radius:50%}
+.step{display:flex;align-items:center;gap:2px}
+.step button{border:0;background:none;width:26px;height:26px;border-radius:6px;cursor:pointer;font-size:17px;line-height:1}
+.step button:hover:not(:disabled){background:var(--ctl)}.step button:disabled{opacity:.25;cursor:default}
+.step span{min-width:124px;text-align:center;font-weight:500}
+.bar select{margin-left:auto;border:0;background:var(--ctl);border-radius:7px;height:30px;padding:0 10px;min-width:112px}
+
+.hero{padding:22px 40px 0;display:flex;align-items:flex-end;justify-content:space-between;gap:24px;min-height:108px}
+.num{font-size:56px;line-height:1;font-weight:600;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+.num small{font-size:15px;font-weight:400;letter-spacing:0;color:var(--ink2);margin-left:8px}
+.sub{margin:10px 0 0;color:var(--ink2);font-size:14px}
+.legend{display:flex;align-items:center;gap:8px;color:var(--ink2);font-size:12px;white-space:nowrap}
+.legend i{width:112px;height:8px;border-radius:4px}
+.clear{border:0;background:var(--ctl);border-radius:7px;padding:5px 12px;cursor:pointer}
+[hidden]{display:none!important}
+
+.kb{padding:14px 32px 20px}
+.kb svg{display:block;width:100%;height:auto;overflow:visible}
+.key{cursor:pointer;outline:none}
+.key rect{transition:fill .45s ease,opacity .2s,stroke .15s;stroke:transparent;stroke-width:2.5}
+.key text{pointer-events:none;font-weight:500;transition:fill .45s ease,opacity .2s;text-anchor:middle;dominant-baseline:central}
+.key:hover rect,.key:focus-visible rect{stroke:color-mix(in srgb,var(--ink) 45%,transparent)}
+.key.sel rect{stroke:var(--ink)}
+.dim .key:not(.sel):not(.rel) rect{opacity:.32}.dim .key:not(.sel):not(.rel) text{opacity:.55;fill:var(--ink)!important}
+.key.none{cursor:default}.key.none rect{stroke:var(--line);stroke-width:1.5;stroke-dasharray:4 4}
+.key.hit rect{stroke:var(--ink);transition:none}
+
+.cols{display:grid;grid-template-columns:1fr 1fr 1.35fr;border-top:1px solid var(--line);margin:0 40px;padding:22px 0 30px;gap:44px}
+h2{font-size:13px;font-weight:600;margin:0 0 12px}
+.row{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;gap:10px;height:27px;width:100%;border:0;background:none;padding:0;text-align:left;cursor:pointer;border-radius:4px}
+.row b{font-weight:500}.row em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink2)}
+.row span{height:6px;border-radius:0 3px 3px 0;background:var(--mark);transition:width .45s ease;min-width:2px}
+.row.off span{background:var(--mark-soft)}
+.combo{grid-template-columns:74px 1fr 48px;cursor:default}
+.combo i{font-style:normal;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty{color:var(--ink2);margin:4px 0}
+.chart{height:135px;display:flex;align-items:flex-end;gap:2px;border-bottom:1px solid var(--line)}
+.chart div{flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center}
+.chart div::after{content:"";width:100%;max-width:26px;height:var(--h);background:var(--mark-soft);border-radius:3px 3px 0 0;transition:height .45s ease}
+.chart div.max::after,.chart div:hover::after{background:var(--mark)}
+.ticks{display:flex;gap:2px;color:var(--ink2);font-size:11px;margin-top:6px}.ticks span{flex:1;text-align:center;white-space:nowrap;width:0;display:flex;justify-content:center}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--win);border-radius:7px;padding:6px 10px;font-size:12px;opacity:0;transition:opacity .12s;max-width:240px}
+#tip b{font-size:14px;font-variant-numeric:tabular-nums}
+@media(max-width:820px){
+  body{padding:12px 10px 32px}.bar{flex-wrap:wrap;gap:10px}.bar select{margin-left:0}
+  .hero{padding:16px 18px 0;flex-direction:column;align-items:flex-start;gap:12px}.num{font-size:44px}
+  .kb{padding:14px 10px}.cols{grid-template-columns:1fr;margin:0 18px;gap:26px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="review">
+  <p>界面稿，数据为随机生成的示例</p>
+  <div class="seg" id="hues" role="group" aria-label="配色"></div>
+  <div class="seg" id="themes" role="group" aria-label="外观"><button data-v="light">浅色</button><button data-v="dark">深色</button></div>
+</div>
+
+<main class="win">
+  <div class="bar">
+    <div class="lights" aria-hidden="true"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div>
+    <div class="seg" id="ranges" role="group" aria-label="时间范围"><button data-v="day">日</button><button data-v="week">周</button><button data-v="month">月</button><button data-v="all">全部</button></div>
+    <div class="step"><button id="prev" aria-label="上一段">‹</button><span id="period"></span><button id="next" aria-label="下一段">›</button></div>
+    <select id="app" aria-label="按 App 筛选"></select>
+  </div>
+  <section class="hero">
+    <div><div class="num"><span id="total"></span><small id="unit"></small></div><p class="sub" id="sub"></p></div>
+    <div><button class="clear" id="clear" hidden>显示全部按键</button><div class="legend" id="legend"><span>少</span><i id="ramp"></i><span>多</span></div></div>
+  </section>
+  <section class="kb" aria-label="键盘热力图"><svg id="svg"></svg></section>
+  <section class="cols">
+    <div><h2>常用字母</h2><div id="letters"></div></div>
+    <div><h2 id="comboT"></h2><div id="combos"></div></div>
+    <div><h2 id="chartT"></h2><div class="chart" id="chart"></div><div class="ticks" id="ticks"></div></div>
+  </section>
+</main>
+<div id="tip" role="status"></div>
+
+<script>
+const $=id=>document.getElementById(id), fmt=n=>Math.round(n).toLocaleString('en-US');
+/* ---------- Alice 配列：标准错列拆成两半，内侧各转 12 度 ---------- */
+const S=Math.tan(12*Math.PI/180), keys=[];
+const add=(id,x,y,w=1,r=0)=>keys.push({id,x,y,w,r});
+const run=(ids,x,y,r)=>ids.forEach((id,i)=>add(id,x+i,y,1,r));
+['Esc','PgUp','PgDn'].forEach((k,i)=>add(k,.55-S*i,1.15+i));
+add('`',1.7,1.25);add('1',2.7,1.25);add('2',3.7,1.2);
+add('Tab',1.5,2.25,1.5);add('Q',3,2.25);
+add('Caps',1.3,3.25,1.75);add('A',3.05,3.25);
+add('⇧',1.05,4.25,2.25);add('Z',3.3,4.25);
+add('⌃',1.05,5.25,1.5);
+run(['3','4','5','6'],5.05,.25,12);run(['W','E','R','T'],4.6,1.25,12);
+run(['S','D','F','G'],4.85,2.25,12);run(['X','C','V','B'],5.3,3.25,12);
+add('⌘',5.05,4.3,1.5,12);add('Space',6.6,4.25,2,12);add('⌥',8.6,4.25,1.25,12);
+run(['7','8','9','0'],8.45,3.85,-12);run(['Y','U','I','O'],8.05,4.85,-12);
+run(['H','J','K','L'],8.2,5.85,-12);run(['B','N','M',','],7.75,6.85,-12);
+add('Space',7.75,7.85,2.75,-12);add('⌘',10.55,7.9,1.5,-12);
+add('-',13.15,1.2);add('=',14.15,1.25);add('⌫',15.15,1.25,2);
+add('P',13,2.2);add('[',14,2.25);add(']',15,2.25);add('\\',16,2.25,1.5);
+add(';',13.4,3.25);add("'",14.4,3.25);add('⏎',15.4,3.25,2.25);
+add('.',13.1,4.25);add('/',14.1,4.25);add('⇧',15.1,4.25,1.75);add('Fn',16.85,4.25);
+add('⌃',16,5.25,1.5);
+const NAMES={Space:'空格','⌫':'删除','⏎':'回车','⇧':'Shift','⌘':'Command','⌥':'Option','⌃':'Control'};
+const nm=k=>NAMES[k]||k;
+
+/* ---------- 示例数据 ---------- */
+const BASE={Space:98,'⌫':71,'⏎':44,'⌘':52,'⇧':38,'⌃':17,'⌥':9,Tab:21,Esc:16,Caps:6,PgUp:2,PgDn:3,
+A:62,B:15,C:29,D:30,E:66,F:17,G:27,H:36,I:64,J:18,K:12,L:28,M:18,N:58,O:42,P:15,Q:8,R:30,S:38,T:35,U:40,V:16,W:18,X:15,Y:19,Z:17,
+'1':9,'2':8,'3':6,'4':4,'5':4,'6':3,'7':3,'8':4,'9':6,'0':9,'`':3,'-':9,'=':7,'[':5,']':4,'\\':2,';':6,"'":7,',':14,'.':15,'/':9};
+const APPS={
+ '所有 App':[1,{}],'Xcode':[.34,{'[':2.2,']':2.2,'.':1.8,Tab:1.6,'=':1.6,E:1.2}],'微信':[.21,{I:1.4,A:1.3,N:1.4,Z:1.7,H:1.3,Space:1.5,'⌘':.5,Tab:.1}],
+ '终端':[.17,{'-':2.4,'/':2.2,Tab:2.2,'⌃':3.2,C:1.5,L:1.5}],'Chrome':[.15,{'⌘':1.5,T:1.5,W:1.7,L:1.5}],'Figma':[.05,{'⌘':2.4,'⇧':2.2,'⌥':3.2,V:2.2,R:1.6}]};
+const COMBOS=[['⌘C','复制',31],['⌘V','粘贴',29],['⌘Tab','切换 App',24],['⌘S','保存',17],['⌘Z','撤销',14],['⌃C','中断',8],['⌘W','关闭窗口',8],['⌘T','新标签页',7],['⌘A','全选',7],['⌘F','查找',6],['⌘⇧Z','重做',4],['⌘⇧4','截图',4],['⌘Space','聚焦搜索',10],['⌥⌫','删除一个词',5],['⌘L','定位地址栏',3],['⌃R','搜索历史',3],['⌘⏎','发送',4],['⌘N','新建',3],['⌘⇧P','命令面板',3],['⌘B','编译',5],['⌘R','运行',6]];
+const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const hash=s=>[...s].reduce((a,c)=>Math.imul(a^c.codePointAt(0),16777619),2166136261);
+const st={range:'day',off:0,app:'所有 App',sel:null,typed:{}};
+const NOW=new Date(2026,11,30), day=(n)=>new Date(2026,11,30+n), md=d=>`${d.getMonth()+1}月${d.getDate()}日`;
+function period(){
+  const o=st.off;
+  if(st.range==='day'){const d=day(o);return{label:o===0?'今天':o===-1?'昨天':md(d),full:md(d),scale:13.2,prev:o===0?'昨天同一时间':'前一天',
+    slots:[...Array(24)].map((_,h)=>({t:h%6===0?h+'时':'',n:h+' 时',w:(o===0&&h>18)?0:[.1,0,0,0,0,0,0,.1,.5,1.5,2.4,2.2,.9,.8,1.9,2.5,2.6,2.1,1.2,.8,1.1,1.4,.9,.4][h]}))}}
+  if(st.range==='week'){const a=day(o*7-6);return{label:`${md(a)} – ${md(day(o*7))}`,scale:81,prev:'前 7 天',
+    slots:[...Array(7)].map((_,i)=>{const d=day(o*7-6+i);return{t:'周'+'日一二三四五六'[d.getDay()],n:md(d),w:[.35,1.1,1,1.15,1.05,.9,.25][d.getDay()]}})}}
+  if(st.range==='month'){const a=new Date(2026,11+o,1),n=o===0?30:new Date(2026,12+o,0).getDate();return{label:`${a.getFullYear()}年${a.getMonth()+1}月`,scale:330,prev:o===0?'上个月同期':'前一个月',
+    slots:[...Array(n)].map((_,i)=>{const d=new Date(2026,11+o,i+1);return{t:i%7===0?(i+1)+'日':'',n:md(d),w:[.3,1.1,1,1.15,1.05,.9,.25][d.getDay()]}})}}
+  return{label:'2026年3月至今',scale:3150,prev:null,slots:[...Array(10)].map((_,i)=>({t:i+3+'月',n:i+3+'月',w:1}))};
+}
+function data(){
+  const p=period(),r=rng(hash(st.range+st.off+st.app)),[share,mod]=APPS[st.app],c={};
+  for(const k in BASE)c[k]=Math.round(BASE[k]*p.scale*share*(mod[k]||1)*(.82+r()*.36)*.75);
+  if(st.range==='day'&&st.off===0)for(const k in st.typed)c[k]=(c[k]||0)+st.typed[k];
+  const total=Object.values(c).reduce((a,b)=>a+b,0);
+  const combos=COMBOS.map(([k,d,w])=>{const parts=k.match(/[⌘⌃⌥⇧]|Tab|Space|./gu);return{k,d,parts,n:Math.round(w*p.scale*share*(.75+r()*.5)*.16*Math.min(...parts.map(q=>mod[q]||1)))}}).sort((a,b)=>b.n-a.n);
+  const r2=rng(hash(st.range+st.off+st.app+(st.sel||''))),ws=p.slots.map(s=>s.w*(.7+r2()*.6)),W=ws.reduce((a,b)=>a+b,0),base=st.sel?c[st.sel]:total;
+  return{p,c,total,combos,slots:p.slots.map((s,i)=>({...s,v:Math.round(base*ws[i]/W)})),delta:Math.round((r()-.42)*40)};
+}
+
+/* ---------- 颜色：单一色相，由浅到深 ---------- */
+const HUES=[['莓红',355],['靛蓝',262],['青绿',172]]; let hue=355;
+const dark=()=>document.documentElement.dataset.theme==='dark';
+function heat(t){
+  if(dark()){const L=.285+t*.505;return[`oklch(${L} ${.012+t*.135} ${hue})`,L>.6?'#111214':'#eeeff0']}
+  const L=.962-t*.482;return[`oklch(${L} ${.006+Math.pow(t,.8)*.175} ${hue})`,L>.66?'#1b1c1e':'#fff'];
+}
+
+/* ---------- 绘制 ---------- */
+const NS='http://www.w3.org/2000/svg',U=60,G=5,svg=$('svg');let minX=1e9,minY=1e9,maxX=0,maxY=0;
+const el=(n,a,p)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);p&&p.append(e);return e};
+for(const k of keys){
+  const a=k.r*Math.PI/180;
+  for(const[x,y]of[[k.x,k.y],[k.x+k.w,k.y],[k.x,k.y+1],[k.x+k.w,k.y+1]]){const X=x*Math.cos(a)-y*Math.sin(a),Y=x*Math.sin(a)+y*Math.cos(a);minX=Math.min(minX,X);maxX=Math.max(maxX,X);minY=Math.min(minY,Y);maxY=Math.max(maxY,Y);if(x===k.x&&y===k.y)k.cx=X}
+  const g=el('g',{class:'key'+(k.id==='Fn'?' none':''),transform:`rotate(${k.r}) translate(${k.x*U} ${k.y*U})`},svg);
+  k.rect=el('rect',{x:G/2,y:G/2,width:k.w*U-G,height:U-G,rx:8},g);
+  k.text=el('text',{x:k.w*U/2,y:U/2,'font-size':/^[A-Z]$/.test(k.id)?19:k.id.length>1?13:17},g);
+  k.text.textContent=k.id==='Space'?'空格':k.id;k.g=g;
+  if(k.id!=='Fn'){g.setAttribute('role','button');g.setAttribute('tabindex','0');
+    g.onclick=e=>{e.stopPropagation();select(k.id)};g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();select(k.id)}}}
+}
+svg.setAttribute('viewBox',`${minX*U} ${minY*U} ${(maxX-minX)*U} ${(maxY-minY)*U}`);
+svg.onclick=()=>select(null);
+const select=id=>{st.sel=st.sel===id?null:id;render()};
+let cur;
+function render(){
+  const d=cur=data(),{c}=d,sel=st.sel,max=Math.max(...Object.values(c));
+  const rank=Object.keys(c).sort((a,b)=>c[b]-c[a]);
+  const rel=new Set(sel?d.combos.filter(x=>x.parts.includes(sel)).flatMap(x=>x.parts):[]);
+  svg.classList.toggle('dim',!!sel);
+  for(const k of keys){
+    if(k.id==='Fn'){k.rect.style.fill='transparent';k.text.style.fill='var(--ink2)';continue}
+    const[f,ink]=heat(Math.pow(c[k.id]/max,.8)),dl=Math.round((k.cx-minX)*14)+'ms';
+    k.rect.style.transitionDelay=k.text.style.transitionDelay=dl;k.rect.style.fill=f;k.text.style.fill=ink;
+    k.g.classList.toggle('sel',k.id===sel);k.g.classList.toggle('rel',rel.has(k.id));
+    k.g.setAttribute('aria-label',`${nm(k.id)}，${fmt(c[k.id])} 次`);k.g.setAttribute('aria-pressed',k.id===sel);
+  }
+  $('period').textContent=d.p.label;$('next').disabled=st.off===0||st.range==='all';$('prev').disabled=st.range==='all'||st.off<=-8;
+  $('total').textContent=fmt(sel?c[sel]:d.total);$('unit').textContent=sel?`次 ${nm(sel)}`:'次按键';
+  $('sub').textContent=sel?`排第 ${rank.indexOf(sel)+1}，占全部按键的 ${(c[sel]/d.total*100).toFixed(1)}%`
+    :d.p.prev?(d.delta===0?`和${d.p.prev}持平`:`比${d.p.prev}${d.delta>0?'多':'少'} ${Math.abs(d.delta)}%`):`平均每天 ${fmt(d.total/305)} 次`;
+  $('clear').hidden=!sel;$('legend').hidden=!!sel;
+  $('ramp').style.background=`linear-gradient(90deg,${[0,.25,.5,.75,1].map(t=>heat(t)[0])})`;
+  const L=rank.filter(k=>/^[A-Z]$/.test(k)),top=L.slice(0,6);if(sel&&L.includes(sel)&&!top.includes(sel))top[5]=sel;
+  $('letters').replaceChildren(...top.map(k=>{const b=document.createElement('button');b.className='row'+(sel&&sel!==k?' off':'');b.onclick=()=>select(k);
+    b.innerHTML=`<b>${k}</b><span style="width:${c[k]/c[L[0]]*100}%"></span><em>${fmt(c[k])}</em>`;return b}));
+  const cs=(sel?d.combos.filter(x=>x.parts.includes(sel)):d.combos).slice(0,6);
+  $('comboT').textContent=sel?`含 ${nm(sel)} 的组合键`:'常用组合键';
+  $('combos').innerHTML=cs.length?cs.map(x=>`<div class="row combo"><b>${x.parts.map(q=>q==='Space'?'空格':q).join(' ')}</b><i>${x.d}</i><em>${fmt(x.n)}</em></div>`).join(''):'<p class="empty">这段时间没有用到</p>';
+  const mv=Math.max(...d.slots.map(s=>s.v));
+  const names={day:'一天中的分布',week:'每天按键',month:'每天按键',all:'每月按键'};
+  $('chartT').textContent=sel?`${nm(sel)} 的${{day:'时段分布',week:'每天次数',month:'每天次数',all:'每月次数'}[st.range]}`:names[st.range];
+  $('chart').replaceChildren(...d.slots.map(s=>{const e=document.createElement('div');e.style.setProperty('--h',s.v/mv*96+'%');if(s.v===mv)e.className='max';e.dataset.tip=`${s.n}|${fmt(s.v)}`;return e}));
+  $('ticks').replaceChildren(...d.slots.map(s=>{const e=document.createElement('span');e.textContent=s.t;return e}));
+  for(const b of $('ranges').children)b.setAttribute('aria-pressed',b.dataset.v===st.range);
+  for(const b of $('themes').children)b.setAttribute('aria-pressed',b.dataset.v===document.documentElement.dataset.theme);
+  for(const b of $('hues').children)b.setAttribute('aria-pressed',+b.dataset.v===hue);
+}
+/* ---------- 控件 ---------- */
+$('hues').append(...HUES.map(([n,h])=>{const b=document.createElement('button');b.dataset.v=h;b.innerHTML=`<span class="dot" style="background:oklch(.56 .17 ${h})"></span>${n}`;b.onclick=()=>{hue=h;document.documentElement.style.setProperty('--hue',h);render()};return b}));
+$('themes').onclick=e=>{const v=e.target.dataset.v;if(v){document.documentElement.dataset.theme=v;render()}};
+$('ranges').onclick=e=>{const v=e.target.dataset.v;if(v){st.range=v;st.off=0;render()}};
+$('prev').onclick=()=>{st.off--;render()};$('next').onclick=()=>{st.off++;render()};
+$('clear').onclick=()=>select(null);
+for(const a in APPS)$('app').add(new Option(a,a));$('app').onchange=e=>{st.app=e.target.value;render()};
+const tip=$('tip');
+document.addEventListener('pointermove',e=>{
+  const k=keys.find(k=>k.g.contains(e.target)),b=e.target.closest?.('.chart div');let v,n;
+  if(k){if(k.id==='Fn'){n='Fn 不会传给 Mac，无法统计'}else{v=fmt(cur.c[k.id])+' 次';n=nm(k.id)+(keys.filter(x=>x.id===k.id).length>1?'，两颗合计':'')}}
+  else if(b){[n,v]=b.dataset.tip.split('|');v+=' 次'}
+  tip.style.opacity=k||b?1:0;if(!k&&!b)return;
+  tip.innerHTML=(v?`<b>${v}</b><br>`:'')+n.replace(/</g,'&lt;');
+  tip.style.left=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8)+'px';tip.style.top=Math.max(8,e.clientY-tip.offsetHeight-12)+'px';
+});
+/* 直接打字：对应的键亮一下并计数 */
+const CODE={Space:'Space',Backspace:'⌫',Enter:'⏎',ShiftLeft:'⇧',ShiftRight:'⇧',MetaLeft:'⌘',MetaRight:'⌘',AltLeft:'⌥',AltRight:'⌥',ControlLeft:'⌃',ControlRight:'⌃',Tab:'Tab',CapsLock:'Caps',PageUp:'PgUp',PageDown:'PgDn',Backquote:'`',Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',Backslash:'\\',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/'};
+addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&st.sel)return select(null);
+  if(e.repeat||e.target.closest?.('button,select,.key'))return;
+  const id=CODE[e.code]||(/^(Key|Digit)/.test(e.code)?e.code.slice(-1):e.code==='Escape'?'Esc':null);if(!id)return;
+  if(e.code==='Space')e.preventDefault();
+  st.typed[id]=(st.typed[id]||0)+1;if(st.range==='day'&&st.off===0)render();
+  for(const k of keys)if(k.id===id){k.g.classList.add('hit');setTimeout(()=>k.g.classList.remove('hit'),140)}
+});
+if(matchMedia('(prefers-color-scheme:dark)').matches)document.documentElement.dataset.theme='dark';
+render();
+</script>
+</body>
+</html>
