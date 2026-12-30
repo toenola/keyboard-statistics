@@ -98,7 +98,7 @@
 
 ## 安装
 
-支持 macOS 14 及以上版本，安装包同时支持 Apple 芯片和 Intel，Intel 尚未经真机测试。
+安装包支持 Apple 芯片的 Mac，需要 macOS 14 或更高版本。Intel Mac 请[自己编译](#自己编译)，尚未经真机测试。
 
 1. 从 [GitHub Releases](https://github.com/toenola/keyboard-statistics/releases) 下载并打开 DMG，把“键盘统计”拖进“应用程序”。
 2. 首次打开如果被拦截，确认下载来源后，前往“系统设置 → 隐私与安全性”，点“仍要打开”。
