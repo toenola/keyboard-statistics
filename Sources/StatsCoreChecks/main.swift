@@ -309,6 +309,17 @@ private func run() throws {
     let root = base.appendingPathComponent(UUID().uuidString)
     defer { try? files.removeItem(at: root) }
     rules()
+    var counts = Keys.labels.mapValues { _ in 1 }
+    counts[63] = 0
+    counts[999] = 7
+    let groups = KeyGroup.grouped(counts)
+    let labels = groups.values.flatMap { $0.keys }
+    check(Set(labels).count == labels.count)
+    check(groups.values.flatMap { $0.values }.reduce(0, +) == counts.values.reduce(0, +))
+    check(groups[.letters]?.count == 26 && groups[.functions]?["⌘"] == 2)
+    check(["§", "¥", "_", "1", "."].allSatisfy { groups[.symbols]?[$0] == 1 })
+    check(["Num *", "←", "F1", "Space"].allSatisfy { groups[.functions]?[$0] == 1 })
+    check(groups[.functions]?["#999"] == 7 && !labels.contains("Fn"))
     try shiftShortcuts(root.appendingPathComponent("shift"))
     try layoutChecks()
     try persistence(root.appendingPathComponent("persistence"))

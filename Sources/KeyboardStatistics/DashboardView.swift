@@ -7,6 +7,7 @@ struct DashboardView: View {
     private var layout: KeyboardLayout { model.layout }
     @AppStorage("palette") private var palette = Palette.berry
     @Environment(\.colorScheme) private var scheme
+    @State private var allKeys = false
     @State private var tooltip = Tooltip()
 
     private var theme: Theme { Theme(dark: scheme == .dark, palette: palette) }
@@ -34,39 +35,47 @@ struct DashboardView: View {
     private func dashboard(_ data: DashboardData) -> some View {
         VStack(spacing: 0) {
             header(data)
-            ScrollView {
-                VStack(spacing: 0) {
-                    hero(data)
-                    Heatmap(layout: layout, areaAspect: keyboardAspect, data: data,
-                            theme: theme, model: model, tooltip: tooltip)
-                        .id(layout.id)
-                        .onChange(of: layout.id) { tooltip.position = nil }
-                        .padding(.horizontal, 32)
-                        .padding(.top, 14)
-                    if !data.outside.isEmpty {
-                        Text("不在此配列上：\(data.outside)")
-                            .font(.system(size: 12))
-                            .foregroundStyle(theme.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+            if allKeys {
+                AllKeysView(data: data, theme: theme) { allKeys = false }
+            } else {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        hero(data)
+                        Heatmap(layout: layout, areaAspect: keyboardAspect, data: data,
+                                theme: theme, model: model, tooltip: tooltip)
+                            .id(layout.id)
+                            .onChange(of: layout.id) { tooltip.position = nil }
+                            .padding(.horizontal, 32)
+                            .padding(.top, 14)
+                        if !data.outside.isEmpty {
+                            Text("不在此配列上：\(data.outside)")
+                                .font(.system(size: 12))
+                                .foregroundStyle(theme.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 40)
+                                .padding(.top, 4)
+                        }
+                        Rectangle().fill(theme.line).frame(height: 1)
                             .padding(.horizontal, 40)
-                            .padding(.top, 4)
-                    }
-                    Rectangle().fill(theme.line).frame(height: 1)
-                        .padding(.horizontal, 40)
-                        .padding(.top, data.outside.isEmpty ? 20 : 12)
-                    if data.report.total == 0 {
-                        Text("这段时间还没有数据")
-                            .foregroundStyle(theme.secondary)
-                            .padding(.top, 48)
-                    } else {
-                        Rankings(data: data, theme: theme, tooltip: tooltip, select: model.select)
-                            .padding(.horizontal, 40)
-                            .padding(.top, 22)
-                            .padding(.bottom, 30)
+                            .padding(.top, data.outside.isEmpty ? 20 : 12)
+                        if data.report.total == 0 {
+                            Text("这段时间还没有数据")
+                                .foregroundStyle(theme.secondary)
+                                .padding(.top, 48)
+                        } else {
+                            Rankings(data: data, theme: theme, tooltip: tooltip, select: model.select) {
+                                model.selection = nil
+                                tooltip.position = nil
+                                allKeys = true
+                            }
+                                .padding(.horizontal, 40)
+                                .padding(.top, 22)
+                                .padding(.bottom, 30)
+                        }
                     }
                 }
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .scrollBounceBehavior(.basedOnSize)
         }
         .coordinateSpace(name: "dashboard")
         .overlay { TooltipView(tooltip: tooltip, theme: theme) }

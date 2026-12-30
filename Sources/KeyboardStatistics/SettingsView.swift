@@ -3,7 +3,7 @@ import StatsCore
 import SwiftUI
 
 struct SettingsView: View {
-    let model: AppDelegate
+    @Bindable var model: AppDelegate
     @AppStorage("palette") private var palette = Palette.berry
     @State private var login = SMAppService.mainApp.status == .enabled
     @State private var choosing = false
@@ -15,6 +15,11 @@ struct SettingsView: View {
             Section {
                 Toggle("开机启动", isOn: Binding(get: { login }, set: { setLogin($0) }))
                     .toggleStyle(.switch)
+                Picker("菜单栏显示", selection: $model.iconOnly) {
+                    Text("图标和次数").tag(false)
+                    Text("只显示图标").tag(true)
+                }
+                .pickerStyle(.segmented)
                 LabeledContent("键盘配列") {
                     VStack(alignment: .trailing, spacing: 3) {
                         Text(model.layout.name).lineLimit(1).truncationMode(.middle)
@@ -28,7 +33,7 @@ struct SettingsView: View {
                 LabeledContent("热力图配色") {
                     HStack(spacing: 4) {
                         ForEach(Palette.allCases, id: \.self) { option in
-                            Button { palette = option } label: {
+                            Button { palette = option; model.setIcon(option) } label: {
                                 HStack(spacing: 6) {
                                     Circle().fill(option.color(0.56, 0.17)).frame(width: 10, height: 10)
                                     Text(option.name)
@@ -53,7 +58,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 450, height: 298)
+        .frame(width: 450, height: 340)
         .sheet(isPresented: $choosing) { KeyboardPicker(model: model) }
         .alert("清空全部统计数据？", isPresented: $confirming) {
             Button("取消", role: .cancel) {}

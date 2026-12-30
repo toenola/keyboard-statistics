@@ -5,6 +5,7 @@ struct Rankings: View {
     let theme: Theme
     let tooltip: Tooltip
     let select: (String) -> Void
+    let showAll: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -12,7 +13,12 @@ struct Rankings: View {
             let column = (proxy.size.width - 88) / 3.35
             HStack(alignment: .top, spacing: 44) {
                 VStack(alignment: .leading, spacing: 0) {
-                    heading("常用字母")
+                    HStack(alignment: .top) {
+                        heading("常用字母")
+                        Spacer()
+                        Button("全部按键 ›", action: showAll)
+                            .foregroundStyle(theme.mark).frame(height: 19)
+                    }
                     if data.letters.isEmpty { empty }
                     ForEach(data.letters, id: \.self) { letter in
                         letterRow(letter)

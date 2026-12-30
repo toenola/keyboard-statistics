@@ -49,6 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             directory = URL.applicationSupportDirectory.appending(path: "io.github.toenola.keyboard-statistics")
             preferences = .standard
         }
+        iconOnly = preferences.bool(forKey: "iconOnly")
         paused = preferences.bool(forKey: "paused")
         layouts = try! KeyboardLayout.load(from: Bundle.main.resourceURL!.appendingPathComponent("Layouts"))
         catalog = try! KeyboardCatalog(url: Bundle.main.url(forResource: "keyboards", withExtension: "sqlite")!)
@@ -74,6 +75,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     private var today = 0
     private var saveFailed = false
+    var iconOnly: Bool {
+        didSet {
+            preferences.set(iconOnly, forKey: "iconOnly")
+            updateStatus()
+        }
+    }
     private var paused: Bool
     private var status: NSStatusItem!
     private var mainWindow: NSWindow?
@@ -129,7 +136,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     private func configureMenus() {
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        status.button?.imagePosition = .imageLeading
         let statusMenu = NSMenu()
         statusMenu.delegate = self
         menuNeedsUpdate(statusMenu)
@@ -161,19 +167,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         menu.addItem(withTitle: "退出", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
 
+    func setIcon(_ palette: Palette) {
+        let url = Bundle.main.url(forResource: "C-\(palette.rawValue)", withExtension: "icns")!
+        NSApp.applicationIconImage = NSImage(contentsOf: url)
+    }
+
+    private static let grid: NSImage = {
+        let image = NSImage(size: NSSize(width: 15, height: 15), flipped: false) { _ in
+            for (column, height) in [1, 3, 2, 4].enumerated() {
+                for row in 0..<4 {
+                    NSColor.black.withAlphaComponent(row < height ? 1 : 0.3).setFill()
+                    NSRect(x: column * 4, y: row * 4, width: 3, height: 3).fill()
+                }
+            }
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }()
+
     private func updateStatus() {
-        status.button?.title = today.formatted()
+        status.button?.imagePosition = iconOnly ? .imageOnly : .imageLeading
+        status.button?.title = iconOnly ? "" : today.formatted()
+        let state = paused ? "已暂停，" : hasPermission ? "" : "未在统计，"
+        status.button?.setAccessibilityLabel("\(state)今日按键 \(today.formatted()) 次")
         if paused {
             status.button?.image = NSImage(systemSymbolName: "pause.fill", accessibilityDescription: "已暂停")
         } else if !hasPermission {
             status.button?.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: "未在统计")
         } else {
-            status.button?.image = nil
+            status.button?.image = Self.grid
         }
     }
 
     @objc private func openMain() {
         NSApp.setActivationPolicy(.regular)
+        setIcon(Palette(rawValue: preferences.integer(forKey: "palette")) ?? .berry)
         if mainWindow == nil {
             let available = NSScreen.main!.visibleFrame
             let aspect = layout.bounds.width / layout.bounds.height
