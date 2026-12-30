@@ -22,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private(set) var range: StatsRange = .day
     private(set) var offset = 0
     var selection: String?
+    private(set) var showsKeyboardFocus = false
     let flashes = PassthroughSubject<Int, Never>()
 
     private let keyboards = KeyboardMonitor()
@@ -39,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             if let selection = self.selection, next.codes[selection] == nil {
                 self.selection = nil
             }
+            self.showsKeyboardFocus = false
             self.layout = next
         }
     }
@@ -67,6 +69,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // SwiftUI also focuses the first key automatically when the window appears.
+        NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { [weak self] event in
+            guard let self, let window = self.mainWindow, event.window === window else { return event }
+            if event.type == .leftMouseDown {
+                self.showsKeyboardFocus = false
+            } else if event.keyCode == 48 {
+                self.showsKeyboardFocus = true
+            }
+            return event
+        }
         let workspace = NSWorkspace.shared.notificationCenter
         workspace.addObserver(self, selector: #selector(activated), name: NSWorkspace.didActivateApplicationNotification, object: nil)
         workspace.addObserver(self, selector: #selector(flush), name: NSWorkspace.willSleepNotification, object: nil)
@@ -190,8 +202,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         NSApp.activate()
     }
 
+    func windowDidResignKey(_ notification: Notification) {
+        if notification.object as? NSWindow === mainWindow { showsKeyboardFocus = false }
+    }
+
     func windowWillClose(_ notification: Notification) {
         if notification.object as? NSWindow === mainWindow {
+            showsKeyboardFocus = false
             visible = false
             tap?.onPress(nil)
             mainWindow = nil

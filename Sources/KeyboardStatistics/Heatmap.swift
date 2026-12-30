@@ -64,7 +64,8 @@ private struct KeyView: View {
         let heat = theme.heat(maximum > 0 ? pow(Double(count) / Double(maximum), 0.8) : 0)
         let name = keyName(label) + (repeated ? "，两颗合计" : "")
         let fontSize: Double = isLetter(label) ? 19 : label.count > 1 ? 13 : 17
-        let stroke = selected || hit ? theme.ink : hovering || focused ? theme.ink.opacity(0.45) : .clear
+        let highlighted = hovering || (focused && model.showsKeyboardFocus)
+        let stroke = selected || hit ? theme.ink : highlighted ? theme.ink.opacity(0.45) : .clear
 
         ZStack {
             shape.fill(fn ? .clear : heat.fill).opacity(dim ? 0.32 : 1)
